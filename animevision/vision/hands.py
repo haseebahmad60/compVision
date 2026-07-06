@@ -1,0 +1,109 @@
+"""MediaPipe Hands adapter."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from animevision.core.frame_pipeline import FrameContext
+from animevision.utils.geometry import landmark_to_pixel
+from animevision.utils.logger import get_logger
+from animevision.vision.base_tracker import BaseTracker, Landmark
+
+__all__ = ["HandResult", "HandTracker"]
+
+_WRIST_INDEX = 0
+logger = get_logger(__name__)
+
+
+@dataclass
+class HandResult:
+    """Detected hand data independent of MediaPipe types."""
+
+    landmarks: list[Landmark]
+    handedness: str
+    wrist_pixel: tuple[int, int]
+    confidence: float
+    detected: bool
+
+
+class HandTracker(BaseTracker[list[HandResult]]):
+    """Track zero, one, or two hands from an RGB frame."""
+
+    def __init__(
+        self,
+        max_num_hands: int = 2,
+        min_detection_conf: float = 0.6,
+        min_tracking_conf: float = 0.5,
+        model_complexity: int = 0,
+    ) -> None:
+        """Create a MediaPipe Hands tracker."""
+        os.environ.setdefault("MPLCONFIGDIR", str(Path("data/matplotlib").resolve()))
+        import mediapipe as mp
+
+        if not hasattr(mp, "solutions"):
+            logger.warning("MediaPipe solutions API is unavailable; hand tracking disabled")
+            self._hands = None
+            return
+
+        hands_module = mp.solutions.hands
+        self._hands = hands_module.Hands(
+            static_image_mode=False,
+            max_num_hands=max_num_hands,
+            model_complexity=model_complexity,
+            min_detection_confidence=min_detection_conf,
+            min_tracking_confidence=min_tracking_conf,
+        )
+
+    def update(self, ctx: FrameContext) -> list[HandResult]:
+        """Return all detected hands for ``ctx``."""
+        if self._hands is None:
+            return []
+        ctx.image_rgb.flags.writeable = False
+        try:
+            results = self._hands.process(ctx.image_rgb)
+        finally:
+            ctx.image_rgb.flags.writeable = True
+
+        if not results.multi_hand_landmarks:
+            return []
+
+        height, width = ctx.image_rgb.shape[:2]
+        handedness_items = results.multi_handedness or []
+        hands: list[HandResult] = []
+        for index, hand_landmarks in enumerate(results.multi_hand_landmarks):
+            landmarks = [_to_landmark(item) for item in hand_landmarks.landmark]
+            handedness, confidence = _handedness(handedness_items, index)
+            hands.append(
+                HandResult(
+                    landmarks=landmarks,
+                    handedness=handedness,
+                    wrist_pixel=landmark_to_pixel(landmarks[_WRIST_INDEX], width, height),
+                    confidence=confidence,
+                    detected=True,
+                )
+            )
+        return hands
+
+    def close(self) -> None:
+        """Release MediaPipe resources."""
+        if self._hands is not None:
+            self._hands.close()
+
+
+def _to_landmark(item: Any) -> Landmark:
+    return Landmark(
+        x=float(item.x),
+        y=float(item.y),
+        z=float(item.z),
+        visibility=float(getattr(item, "visibility", 1.0)),
+    )
+
+
+def _handedness(items: list[Any], index: int) -> tuple[str, float]:
+    if index >= len(items) or not items[index].classification:
+        return "Unknown", 0.0
+    classification = items[index].classification[0]
+    return str(classification.label), float(classification.score)

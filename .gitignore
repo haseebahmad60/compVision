@@ -57,6 +57,7 @@ Thumbs.db
 data/logs/*
 data/screenshots/*
 data/recordings/*
+data/matplotlib/*
 !data/logs/.gitkeep
 !data/screenshots/.gitkeep
 !data/recordings/.gitkeep

@@ -18,7 +18,10 @@ from animevision.core.events import (
 from animevision.core.frame_pipeline import FramePipeline
 from animevision.core.performance_monitor import PerformanceMonitor
 from animevision.renderer.hud.status_hud import StatusHud
+from animevision.ui.debug_overlay import DebugOverlay
 from animevision.utils.logger import configure_logging, get_logger
+from animevision.vision.hands import HandTracker
+from animevision.vision.pose import PoseResult, PoseTracker
 
 __all__ = ["App"]
 
@@ -94,6 +97,8 @@ class App:
         pipeline = FramePipeline(mirror=camera_cfg.mirror)
         perf = PerformanceMonitor(self.config.config.performance.warn_stage_ms)
         hud = StatusHud(perf)
+        debug_overlay = DebugOverlay()
+        vision_cfg = self.config.config.vision
         dropped_frame = np.zeros((camera_cfg.height, camera_cfg.width, 3), dtype=np.uint8)
 
         try:
@@ -103,7 +108,20 @@ class App:
             return
 
         cv2.namedWindow(_WINDOW_TITLE, cv2.WINDOW_NORMAL)
+        hand_tracker: HandTracker | None = None
+        pose_tracker: PoseTracker | None = None
         try:
+            hand_tracker = HandTracker(
+                max_num_hands=vision_cfg.max_num_hands,
+                min_detection_conf=vision_cfg.min_detection_confidence,
+                min_tracking_conf=vision_cfg.min_tracking_confidence,
+                model_complexity=vision_cfg.model_complexity,
+            )
+            pose_tracker = PoseTracker(
+                min_detection_conf=vision_cfg.min_detection_confidence,
+                min_tracking_conf=vision_cfg.min_tracking_confidence,
+                model_complexity=vision_cfg.model_complexity,
+            )
             frames_seen = 0
             while self.fsm.state is AppState.RUNNING:
                 perf.tic("read")
@@ -113,11 +131,19 @@ class App:
                 if raw is None:
                     self.bus.publish(CameraDroppedEvent(reason="read returned no frame"))
                     display_frame = dropped_frame
+                    hands = []
+                    pose: PoseResult | None = None
                     self._draw_camera_drop(cv2, display_frame)
                 else:
                     perf.tic("pipeline")
                     frame_ctx = pipeline.process(raw)
                     perf.toc("pipeline")
+                    perf.tic("hands")
+                    hands = hand_tracker.update(frame_ctx)
+                    perf.toc("hands")
+                    perf.tic("pose")
+                    pose = pose_tracker.update(frame_ctx)
+                    perf.toc("pose")
                     self.bus.publish(
                         FrameReadyEvent(
                             frame_index=frame_ctx.frame_index,
@@ -130,7 +156,7 @@ class App:
                 perf.mark_frame()
                 hud.draw(display_frame)
                 if self._debug_overlay:
-                    self._draw_debug(cv2, display_frame, perf)
+                    debug_overlay.draw(display_frame, hands, pose, perf)
                 cv2.imshow(_WINDOW_TITLE, display_frame)
 
                 key = cv2.waitKey(_KEY_POLL_MS) & 0xFF
@@ -142,6 +168,10 @@ class App:
                 if self.demo_frames is not None and frames_seen >= self.demo_frames:
                     break
         finally:
+            if hand_tracker is not None:
+                hand_tracker.close()
+            if pose_tracker is not None:
+                pose_tracker.close()
             camera.release()
             cv2.destroyAllWindows()
 
@@ -171,23 +201,6 @@ class App:
             2,
             cv2_module.LINE_AA,
         )
-
-    @staticmethod
-    def _draw_debug(cv2_module: object, frame: object, perf: PerformanceMonitor) -> None:
-        """Draw per-stage timing details behind the F1 debug toggle."""
-        y = 108
-        for stage, ms in sorted(perf.stage_ms.items()):
-            cv2_module.putText(
-                frame,
-                f"{stage}: {ms:5.2f} ms",
-                (12, y),
-                cv2_module.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                (180, 255, 180),
-                1,
-                cv2_module.LINE_AA,
-            )
-            y += 22
 
     @staticmethod
     def _window_is_open(cv2_module: object) -> bool:

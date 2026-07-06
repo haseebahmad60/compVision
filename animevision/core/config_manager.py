@@ -15,6 +15,7 @@ __all__ = [
     "ConfigValidationError",
     "PerformanceConfig",
     "PowersConfig",
+    "VisionConfig",
 ]
 
 
@@ -55,6 +56,17 @@ class PerformanceConfig(BaseModel):
     warn_stage_ms: float = 15.0
 
 
+class VisionConfig(BaseModel):
+    """MediaPipe tracker configuration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_complexity: int = 0
+    min_detection_confidence: float = 0.6
+    min_tracking_confidence: float = 0.5
+    max_num_hands: int = 2
+
+
 class AppConfig(BaseModel):
     """Top-level application configuration."""
 
@@ -63,6 +75,7 @@ class AppConfig(BaseModel):
     camera: CameraConfig = Field(default_factory=CameraConfig)
     powers: PowersConfig = Field(default_factory=PowersConfig)
     performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
+    vision: VisionConfig = Field(default_factory=VisionConfig)
     debug: bool = False
 
 

@@ -8,6 +8,7 @@ from animevision.core.performance_monitor import PerformanceMonitor
 
 __all__ = ["StatusHud"]
 
+_ACCENT_COLOR = (80, 220, 255)
 _TEXT_COLOR = (255, 255, 255)
 _SHADOW_COLOR = (0, 0, 0)
 
@@ -24,12 +25,15 @@ class StatusHud:
         import cv2
 
         lines = [
+            "AnimeVision AI - M2 Vision",
             f"FPS: {self._perf.fps():5.1f}",
             f"Frame: {self._perf.frame_index}",
             f"Power: {active_power or 'none'}",
+            "ESC quit   F1 debug",
         ]
         for row, text in enumerate(lines):
             y = 28 + row * 26
+            color = _ACCENT_COLOR if row == 0 else _TEXT_COLOR
             cv2.putText(
                 frame,
                 text,
@@ -46,7 +50,7 @@ class StatusHud:
                 (12, y),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.65,
-                _TEXT_COLOR,
+                color,
                 2,
                 cv2.LINE_AA,
             )

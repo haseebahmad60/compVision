@@ -28,7 +28,7 @@ classifiers = [
 # on Python 3.11. See ARCHITECTURE.md §23 for the dependency policy.
 dependencies = [
     "opencv-python>=4.9",
-    "mediapipe>=0.10",
+    "mediapipe>=0.10,<0.10.22",
     "numpy>=1.26",
     "pygame>=2.5",
     "pyyaml>=6.0",
