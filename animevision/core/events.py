@@ -35,6 +35,8 @@ from animevision.utils.logger import get_logger
 __all__ = [
     "Event",
     "EventBus",
+    "CameraDroppedEvent",
+    "FrameReadyEvent",
     "Handler",
     "StateChangedEvent",
     "StartupEvent",
@@ -84,6 +86,22 @@ class StateChangedEvent(Event):
 
     old: str
     new: str
+
+
+@dataclass(frozen=True)
+class FrameReadyEvent(Event):
+    """Published after a frame has passed through the M1 frame pipeline."""
+
+    frame_index: int
+    timestamp: float
+    dt: float
+
+
+@dataclass(frozen=True)
+class CameraDroppedEvent(Event):
+    """Published when the active camera returns no frame."""
+
+    reason: str
 
 
 class EventBus:

@@ -1,90 +1,87 @@
-"""The Director — wires subsystems and runs the application loop.
-
-M0 scope (per IMPLEMENTATION_GUIDE.md Milestone 0)
---------------------------------------------------
-At M0 the App is a *thin stub*: it configures logging, creates an EventBus and
-AppStateMachine, transitions STARTUP -> RUNNING, opens a single OpenCV window,
-waits for ESC / window-close, then transitions to SHUTTING_DOWN and exits
-cleanly. No camera, vision, gestures, powers, or rendering logic yet — those
-arrive at M1+.
-
-The wiring here is deliberately complete (EventBus -> AppStateMachine -> App)
-so that M1 can drop real subsystems into place without restructuring.
-"""
+"""The Director that wires M1 subsystems and owns the OpenCV window."""
 
 from __future__ import annotations
 
 import logging
 
 from animevision.core.app_state import AppState, AppStateMachine
-from animevision.core.events import EventBus, ShutdownEvent, StartupEvent
+from animevision.core.asset_loader import AssetLoader
+from animevision.core.camera_manager import CameraManager, FakeCamera
+from animevision.core.config_manager import ConfigManager
+from animevision.core.events import (
+    CameraDroppedEvent,
+    EventBus,
+    FrameReadyEvent,
+    ShutdownEvent,
+    StartupEvent,
+)
+from animevision.core.frame_pipeline import FramePipeline
+from animevision.core.performance_monitor import PerformanceMonitor
+from animevision.renderer.hud.status_hud import StatusHud
 from animevision.utils.logger import configure_logging, get_logger
 
 __all__ = ["App"]
 
 logger = get_logger(__name__)
 
-# Window title shown by ``cv2.imshow`` at M0. Real overlays arrive at M1.
 _WINDOW_TITLE = "AnimeVision AI"
-
-# Poll interval (ms) for ``cv2.waitKey``. At M0 we only need to detect ESC /
-# window-close, so a slightly longer wait keeps CPU usage near zero while idle.
 _KEY_POLL_MS = 30
-
-# ESC keycode returned by cv2.waitKey on all platforms.
 _ESC_KEY = 27
+_F1_KEY = 112
+_DEMO_FRAME_LIMIT = 120
 
 
 class App:
-    """Application root. Owns the lifecycle loop and the EventBus.
+    """Application root. Owns the lifecycle loop and shared M1 services.
 
     Attributes:
-        bus: The central EventBus (PF4) shared with all subsystems.
-        fsm: The AppStateMachine (PF5) guarding lifecycle transitions.
+        bus: The central EventBus shared with all subsystems.
+        fsm: The AppStateMachine guarding lifecycle transitions.
     """
 
-    def __init__(self, config_path: str = "config/default.yaml") -> None:
-        """Configure logging and construct core plumbing.
+    def __init__(
+        self,
+        config_path: str = "config/default.yaml",
+        powers_path: str = "config/powers.yaml",
+        demo: bool = False,
+        demo_frames: int | None = None,
+    ) -> None:
+        """Configure logging and construct M1 core plumbing.
 
         Args:
-            config_path: Path to the default config file. Not parsed at M0;
-                reserved for ConfigManager at M1.
+            config_path: Path to the default config file.
+            powers_path: Path to power selection overrides.
+            demo: Use ``FakeCamera`` instead of a real webcam.
+            demo_frames: Optional frame limit for deterministic demo runs.
         """
-        # Logging is configured exactly once across the process. The data/
-        # folder is created lazily by configure_logging if it doesn't exist.
         configure_logging(level=logging.INFO, log_dir="data/logs")
 
         self.config_path = config_path
+        self.powers_path = powers_path
+        self.demo = demo
+        self.demo_frames = _DEMO_FRAME_LIMIT if demo and demo_frames is None else demo_frames
         self.bus = EventBus()
         self.fsm = AppStateMachine(self.bus)
+        self.config = ConfigManager(config_path, powers_path)
+        self.assets = AssetLoader()
+        self._debug_overlay = bool(self.config.get("debug", False))
 
     def run(self) -> None:
-        """Run the M0 lifecycle: STARTUP -> RUNNING -> SHUTTING_DOWN.
-
-        At M0 the "loop" simply opens a window and waits for the user to close
-        it (ESC or window-close). M1 replaces this with the real per-frame
-        camera pipeline.
-        """
+        """Run the M1 camera pipeline until ESC, window-close, or demo limit."""
         self.bus.publish(StartupEvent())
         self.fsm.transition(AppState.RUNNING)
-        logger.info("AnimeVision started (M0 skeleton). Press ESC to quit.")
+        logger.info("AnimeVision started. Press ESC to quit.")
 
-        # --- M0 window loop ------------------------------------------------
-        # Wrapped in try/finally so shutdown always runs even if the window
-        # backend raises. cv2 is imported lazily so M0 unit tests that don't
-        # need the window can import ``App`` without opencv installed.
         try:
             self._run_window_loop()
         finally:
             self._shutdown()
 
     def _run_window_loop(self) -> None:
-        """Open a placeholder window and block until ESC / window-close.
-
-        Isolated so it can be replaced wholesale at M1 with the real pipeline.
-        """
+        """Open the OpenCV window and drive the M1 frame loop."""
         try:
-            import cv2  # local import: heavy, optional for headless tests
+            import cv2
+            import numpy as np
         except ImportError:
             logger.warning(
                 "opencv-python not installed; skipping window loop. "
@@ -92,43 +89,113 @@ class App:
             )
             return
 
+        camera_cfg = self.config.config.camera
+        camera = self._create_camera()
+        pipeline = FramePipeline(mirror=camera_cfg.mirror)
+        perf = PerformanceMonitor(self.config.config.performance.warn_stage_ms)
+        hud = StatusHud(perf)
+        dropped_frame = np.zeros((camera_cfg.height, camera_cfg.width, 3), dtype=np.uint8)
+
+        try:
+            camera.start()
+        except RuntimeError as exc:
+            logger.error("%s", exc)
+            return
+
         cv2.namedWindow(_WINDOW_TITLE, cv2.WINDOW_NORMAL)
         try:
+            frames_seen = 0
             while self.fsm.state is AppState.RUNNING:
-                self._show_placeholder_frame(cv2)
+                perf.tic("read")
+                raw = camera.read()
+                perf.toc("read")
+
+                if raw is None:
+                    self.bus.publish(CameraDroppedEvent(reason="read returned no frame"))
+                    display_frame = dropped_frame
+                    self._draw_camera_drop(cv2, display_frame)
+                else:
+                    perf.tic("pipeline")
+                    frame_ctx = pipeline.process(raw)
+                    perf.toc("pipeline")
+                    self.bus.publish(
+                        FrameReadyEvent(
+                            frame_index=frame_ctx.frame_index,
+                            timestamp=frame_ctx.timestamp,
+                            dt=frame_ctx.dt,
+                        )
+                    )
+                    display_frame = frame_ctx.image_bgr
+
+                perf.mark_frame()
+                hud.draw(display_frame)
+                if self._debug_overlay:
+                    self._draw_debug(cv2, display_frame, perf)
+                cv2.imshow(_WINDOW_TITLE, display_frame)
+
                 key = cv2.waitKey(_KEY_POLL_MS) & 0xFF
-                # ESC or window closed by the user both break the loop.
-                if key == _ESC_KEY or cv2.getWindowProperty(_WINDOW_TITLE, 0) < 0:
+                if key == _F1_KEY:
+                    self._debug_overlay = not self._debug_overlay
+                if key == _ESC_KEY or not self._window_is_open(cv2):
+                    break
+                frames_seen += 1
+                if self.demo_frames is not None and frames_seen >= self.demo_frames:
                     break
         finally:
+            camera.release()
             cv2.destroyAllWindows()
 
-    def _show_placeholder_frame(self, cv2_module: object) -> None:
-        """Draw the M0 placeholder frame into the OpenCV window."""
-        import numpy as np
-
-        frame = np.zeros((360, 640, 3), dtype=np.uint8)
-        cv2_module.putText(
-            frame,
-            "AnimeVision AI - M0",
-            (40, 170),
-            cv2_module.FONT_HERSHEY_SIMPLEX,
-            1.0,
-            (255, 255, 255),
-            2,
-            cv2_module.LINE_AA,
+    def _create_camera(self) -> CameraManager | FakeCamera:
+        """Create the configured real or fake camera."""
+        camera_cfg = self.config.config.camera
+        if self.demo:
+            return FakeCamera(width=camera_cfg.width, height=camera_cfg.height, fps=camera_cfg.fps)
+        return CameraManager(
+            index=camera_cfg.index,
+            width=camera_cfg.width,
+            height=camera_cfg.height,
+            fps=camera_cfg.fps,
         )
+
+    @staticmethod
+    def _draw_camera_drop(cv2_module: object, frame: object) -> None:
+        """Draw a camera-drop message onto a reusable frame."""
+        frame.fill(0)
         cv2_module.putText(
             frame,
-            "Press ESC to quit",
-            (40, 220),
+            "Camera frame unavailable",
+            (24, 52),
             cv2_module.FONT_HERSHEY_SIMPLEX,
             0.8,
-            (180, 220, 255),
+            (0, 220, 255),
             2,
             cv2_module.LINE_AA,
         )
-        cv2_module.imshow(_WINDOW_TITLE, frame)
+
+    @staticmethod
+    def _draw_debug(cv2_module: object, frame: object, perf: PerformanceMonitor) -> None:
+        """Draw per-stage timing details behind the F1 debug toggle."""
+        y = 108
+        for stage, ms in sorted(perf.stage_ms.items()):
+            cv2_module.putText(
+                frame,
+                f"{stage}: {ms:5.2f} ms",
+                (12, y),
+                cv2_module.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                (180, 255, 180),
+                1,
+                cv2_module.LINE_AA,
+            )
+            y += 22
+
+    @staticmethod
+    def _window_is_open(cv2_module: object) -> bool:
+        """Return False when the OpenCV window has been closed or destroyed."""
+        try:
+            return cv2_module.getWindowProperty(_WINDOW_TITLE, 0) >= 0
+        except cv2_module.error:
+            return False
 
     def _shutdown(self) -> None:
         """Transition to SHUTTING_DOWN and publish the shutdown event."""
@@ -138,5 +205,5 @@ class App:
         logger.info("AnimeVision shutdown complete.")
 
     def shutdown(self) -> None:
-        """Public shutdown hook. Callable externally (e.g. signal handlers)."""
+        """Public shutdown hook. Callable externally by future integrations."""
         self._shutdown()
