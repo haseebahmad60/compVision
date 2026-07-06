@@ -1,0 +1,22 @@
+# AnimeVision AI — powers configuration
+# Which powers are enabled, their keybinds, and ordering.
+# At >10 powers this file is split per-power (ARCHITECTURE.md §14.5).
+# This file is reserved at M0 and consumed from M5 onward.
+
+# List of power registry-names to enable. Must match each power's `name`.
+enabled: []
+
+# Folders under powers/ that are NOT real powers (auto-excluded from discovery).
+exclude:
+  - "_template"
+
+# Number-key bindings (1-9). Map keycode -> power name.
+# Example (M6): { 49: "web_shooter" }   # '1' key
+keybinds: {}
+
+# Ordering for the power selector UI (M9). Empty list = discovery order.
+order: []
+
+# PF6 — plugin fault isolation. Consecutive failures before a power is
+# auto-disabled. Reset by switching away and back.
+fault_threshold: 5

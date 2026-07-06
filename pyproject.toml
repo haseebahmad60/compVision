@@ -1,0 +1,83 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "animevision-ai"
+version = "0.1.0"
+description = "Webcam-driven anime/superhero-style computer-vision visual effects."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "AnimeVision AI Contributors" }]
+keywords = ["computer-vision", "opencv", "mediapipe", "augmented-reality", "effects"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+# Core runtime deps for the full project. Heavy/optional deps (mediapipe,
+# opencv, pygame) are listed here so a plain `pip install .` works end-to-end
+# on Python 3.11. See ARCHITECTURE.md §23 for the dependency policy.
+dependencies = [
+    "opencv-python>=4.9",
+    "mediapipe>=0.10",
+    "numpy>=1.26",
+    "pygame>=2.5",
+    "pyyaml>=6.0",
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "ruff>=0.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-org/animevision-ai"
+Documentation = "https://github.com/your-org/animevision-ai/blob/main/ARCHITECTURE.md"
+
+[tool.setuptools.packages.find]
+include = ["animevision*"]
+exclude = ["tests*", "data*", "assets*"]
+
+# ---- Ruff (lint + format) -------------------------------------------------
+# Per ARCHITECTURE.md §11.1: line length 100, replaces flake8+isort+black.
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["data", "assets"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # bugbear
+]
+ignore = [
+    "E501",  # line length handled by formatter
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["animevision"]
+
+# ---- pytest ---------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "7.4"
+testpaths = ["tests"]
+addopts = "-ra -q"
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

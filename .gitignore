@@ -1,0 +1,71 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ---- Virtual environments ----
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ---- Testing / coverage ----
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage.xml
+*.cover
+*.py,cover
+hypothesis-example.json
+
+# ---- IDEs / editors ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ---- Project runtime output (ARCHITECTURE.md §5 / data/) ----
+data/logs/*
+data/screenshots/*
+data/recordings/*
+!data/logs/.gitkeep
+!data/screenshots/.gitkeep
+!data/recordings/.gitkeep
+
+# ---- Large assets ----
+assets/models/*.onnx
+assets/models/*.pt
+assets/models/*.pth
+
+# ---- OS junk ----
+.DS_Store
+*.tmp
+*.bak

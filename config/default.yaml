@@ -1,0 +1,26 @@
+# AnimeVision AI — default configuration
+# Engine-wide settings. Tunables for specific powers live in
+# config/powers.yaml or in each power's own config.yaml.
+# Validated at startup by Pydantic models (ARCHITECTURE.md §14.6 / PF9).
+
+camera:
+  index: 0           # webcam device index (0 = default camera)
+  width: 1280        # capture width (pixels)
+  height: 720        # capture height (pixels)
+  fps: 30            # target frames per second
+  mirror: true       # mirror the frame horizontally (selfie view)
+
+debug: false         # show the F1 debug overlay on startup
+
+# Powers configuration (used from M5 onward).
+powers:
+  enabled: []              # list of power names to load (e.g. ["web_shooter"])
+  exclude:                 # folders under powers/ that are NOT real powers
+    - "_template"
+  keybinds: {}             # power_name -> keycode (assigned at M5)
+  fault_threshold: 5       # PF6: consecutive failures before auto-disable
+
+# Performance / monitoring (used from M1 onward).
+performance:
+  show_overlay: false      # FPS + per-stage times under F1
+  warn_stage_ms: 15        # warn if a single pipeline stage exceeds this
