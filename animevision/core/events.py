@@ -37,6 +37,7 @@ __all__ = [
     "EventBus",
     "CameraDroppedEvent",
     "FrameReadyEvent",
+    "GestureDetectedEvent",
     "Handler",
     "StateChangedEvent",
     "StartupEvent",
@@ -102,6 +103,17 @@ class CameraDroppedEvent(Event):
     """Published when the active camera returns no frame."""
 
     reason: str
+
+
+@dataclass(frozen=True)
+class GestureDetectedEvent(Event):
+    """Published when M3 recognizes a gesture for one hand."""
+
+    handedness: str
+    gesture: str
+    confidence: float
+    stable: bool
+    frame_count: int
 
 
 class EventBus:

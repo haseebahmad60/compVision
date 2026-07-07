@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from animevision.core.performance_monitor import PerformanceMonitor
+from animevision.gesture.gesture_types import GestureResult, GestureType
 from animevision.utils.geometry import landmark_to_pixel
 from animevision.vision.hands import HandResult
 from animevision.vision.pose import PoseResult
@@ -47,6 +48,7 @@ class DebugOverlay:
         hands: list[HandResult],
         pose: PoseResult | None,
         perf: PerformanceMonitor | None = None,
+        gestures: list[GestureResult] | None = None,
     ) -> None:
         """Draw landmarks and tracker status."""
         import cv2
@@ -64,7 +66,7 @@ class DebugOverlay:
             )
             self._draw_points(cv2, frame, pose.landmarks, width, height, _POSE_COLOR, 3)
 
-        lines = self.status_lines(hands, pose, perf)
+        lines = self.status_lines(hands, pose, perf, gestures)
         panel_height = 18 + len(lines) * 24
         cv2.rectangle(frame, (8, 94), (330, 94 + panel_height), _PANEL_BG, -1)
         cv2.rectangle(frame, (8, 94), (330, 94 + panel_height), (80, 120, 150), 1)
@@ -86,6 +88,7 @@ class DebugOverlay:
         hands: list[HandResult],
         pose: PoseResult | None,
         perf: PerformanceMonitor | None = None,
+        gestures: list[GestureResult] | None = None,
     ) -> list[str]:
         """Return human-readable status lines for tests and drawing."""
         hand_conf = max((hand.confidence for hand in hands), default=0.0)
@@ -97,11 +100,26 @@ class DebugOverlay:
             f"Hands detected: {len(hands)}  max confidence: {hand_conf:.2f}",
             f"Hand labels: {labels}",
             f"Pose: {pose_status}",
+            *DebugOverlay._gesture_lines(gestures or []),
             "Landmarks: hands + pose skeleton",
             "Controls: ESC quit, F1 hide/show",
         ]
         if perf is not None:
             lines.insert(0, f"FPS: {perf.fps():.1f}")
+        return lines
+
+    @staticmethod
+    def _gesture_lines(gestures: list[GestureResult]) -> list[str]:
+        if not gestures:
+            return ["Gestures: none"]
+        lines: list[str] = []
+        for result in gestures:
+            label = "None" if result.gesture is GestureType.UNKNOWN else result.gesture.label
+            stability = "stable" if result.stable else "warming"
+            lines.append(
+                f"{result.handedness}: {label}  conf {result.confidence:.2f}  "
+                f"{stability} {result.frame_count}"
+            )
         return lines
 
     @staticmethod

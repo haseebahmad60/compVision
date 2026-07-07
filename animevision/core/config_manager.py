@@ -13,6 +13,7 @@ __all__ = [
     "CameraConfig",
     "ConfigManager",
     "ConfigValidationError",
+    "GestureConfig",
     "PerformanceConfig",
     "PowersConfig",
     "VisionConfig",
@@ -67,6 +68,17 @@ class VisionConfig(BaseModel):
     max_num_hands: int = 2
 
 
+class GestureConfig(BaseModel):
+    """M3 gesture-recognition thresholds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    min_hand_confidence: float = 0.45
+    min_gesture_confidence: float = 0.7
+    stability_frames: int = 3
+    thumb_up_min_vertical_delta: float = 0.06
+
+
 class AppConfig(BaseModel):
     """Top-level application configuration."""
 
@@ -76,6 +88,7 @@ class AppConfig(BaseModel):
     powers: PowersConfig = Field(default_factory=PowersConfig)
     performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
     vision: VisionConfig = Field(default_factory=VisionConfig)
+    gestures: GestureConfig = Field(default_factory=GestureConfig)
     debug: bool = False
 
 

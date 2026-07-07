@@ -17,6 +17,8 @@ from animevision.core.events import (
 )
 from animevision.core.frame_pipeline import FramePipeline
 from animevision.core.performance_monitor import PerformanceMonitor
+from animevision.gesture.gesture_engine import GestureEngine
+from animevision.gesture.gesture_types import GestureResult
 from animevision.renderer.hud.status_hud import StatusHud
 from animevision.ui.debug_overlay import DebugOverlay
 from animevision.utils.logger import configure_logging, get_logger
@@ -98,6 +100,7 @@ class App:
         perf = PerformanceMonitor(self.config.config.performance.warn_stage_ms)
         hud = StatusHud(perf)
         debug_overlay = DebugOverlay()
+        gesture_engine = GestureEngine(self.config, self.bus)
         vision_cfg = self.config.config.vision
         dropped_frame = np.zeros((camera_cfg.height, camera_cfg.width, 3), dtype=np.uint8)
 
@@ -133,6 +136,7 @@ class App:
                     display_frame = dropped_frame
                     hands = []
                     pose: PoseResult | None = None
+                    gestures: list[GestureResult] = []
                     self._draw_camera_drop(cv2, display_frame)
                 else:
                     perf.tic("pipeline")
@@ -144,6 +148,9 @@ class App:
                     perf.tic("pose")
                     pose = pose_tracker.update(frame_ctx)
                     perf.toc("pose")
+                    perf.tic("gestures")
+                    gestures = gesture_engine.evaluate(hands)
+                    perf.toc("gestures")
                     self.bus.publish(
                         FrameReadyEvent(
                             frame_index=frame_ctx.frame_index,
@@ -156,7 +163,7 @@ class App:
                 perf.mark_frame()
                 hud.draw(display_frame)
                 if self._debug_overlay:
-                    debug_overlay.draw(display_frame, hands, pose, perf)
+                    debug_overlay.draw(display_frame, hands, pose, perf, gestures)
                 cv2.imshow(_WINDOW_TITLE, display_frame)
 
                 key = cv2.waitKey(_KEY_POLL_MS) & 0xFF

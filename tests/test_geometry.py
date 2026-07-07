@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from animevision.utils.geometry import angle_between, distance, fingers_extended, landmark_to_pixel
+from animevision.utils.geometry import (
+    angle_between,
+    distance,
+    fingers_extended,
+    landmark_to_pixel,
+    thumb_points_up,
+)
 
 
 def test_landmark_to_pixel_clamps_to_frame() -> None:
@@ -44,3 +50,13 @@ def test_fingers_extended_returns_five_flags() -> None:
     hand = SimpleNamespace(landmarks=landmarks)
 
     assert fingers_extended(hand) == [True, True, True, True, True]
+
+
+def test_thumb_points_up_uses_vertical_delta() -> None:
+    """Thumbs-up helper compares thumb tip against the wrist."""
+    landmarks = [SimpleNamespace(x=0.0, y=0.8, z=0.0) for _ in range(21)]
+    landmarks[4].y = 0.2
+    hand = SimpleNamespace(landmarks=landmarks)
+
+    assert thumb_points_up(hand, min_vertical_delta=0.4) is True
+    assert thumb_points_up(hand, min_vertical_delta=0.7) is False

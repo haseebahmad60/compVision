@@ -5,7 +5,13 @@ from __future__ import annotations
 from math import acos, degrees, sqrt
 from typing import Any
 
-__all__ = ["angle_between", "distance", "fingers_extended", "landmark_to_pixel"]
+__all__ = [
+    "angle_between",
+    "distance",
+    "fingers_extended",
+    "landmark_to_pixel",
+    "thumb_points_up",
+]
 
 _FINGER_TIPS = (4, 8, 12, 16, 20)
 _FINGER_PIPS = (3, 6, 10, 14, 18)
@@ -53,6 +59,14 @@ def fingers_extended(hand: Any) -> list[bool]:
         abs(landmarks[4].x - landmarks[2].x) > abs(landmarks[3].x - landmarks[2].x),
         *[landmarks[tip].y < landmarks[pip].y for tip, pip in zip(_FINGER_TIPS[1:], _FINGER_PIPS[1:], strict=True)],
     ]
+
+
+def thumb_points_up(hand: Any, min_vertical_delta: float) -> bool:
+    """Return whether the thumb tip is clearly above the wrist."""
+    landmarks = hand.landmarks
+    if len(landmarks) < 21:
+        return False
+    return float(landmarks[0].y) - float(landmarks[4].y) >= min_vertical_delta
 
 
 def _coords(point: Any) -> tuple[float, float, float]:

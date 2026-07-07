@@ -13,6 +13,7 @@ def test_get_returns_defaults_from_yaml() -> None:
 
     assert config.get("camera.width") == 1280
     assert config.get("camera.mirror") is True
+    assert config.get("gestures.stability_frames") == 3
     assert config.get("powers.exclude") == ["_template"]
     assert config.get("missing.value", "fallback") == "fallback"
 
