@@ -25,11 +25,11 @@ class StatusHud:
         import cv2
 
         lines = [
-            "AnimeVision AI - M2 Vision",
+            "AnimeVision AI - M3 Gesture Recognition",
             f"FPS: {self._perf.fps():5.1f}",
             f"Frame: {self._perf.frame_index}",
             f"Power: {active_power or 'none'}",
-            "ESC quit   F1 debug",
+            "ESC quit   F1/D overlay",
         ]
         for row, text in enumerate(lines):
             y = 28 + row * 26

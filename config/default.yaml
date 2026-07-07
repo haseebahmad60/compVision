@@ -31,6 +31,8 @@ vision:
   min_detection_confidence: 0.6
   min_tracking_confidence: 0.5
   max_num_hands: 2
+  enable_pose: false
+
 
 # Gesture recognition settings (M3).
 gestures:

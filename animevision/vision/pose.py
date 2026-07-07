@@ -33,7 +33,17 @@ class PoseTracker(BaseTracker[PoseResult]):
         min_tracking_conf: float = 0.5,
         model_complexity: int = 0,
     ) -> None:
-        """Create a MediaPipe Pose tracker."""
+        """Create a MediaPipe Pose tracker stub."""
+        self._min_detection_conf = min_detection_conf
+        self._min_tracking_conf = min_tracking_conf
+        self._model_complexity = model_complexity
+        self._pose = None
+        self._initialized = False
+
+    def _ensure_initialized(self) -> None:
+        if self._initialized:
+            return
+        self._initialized = True
         os.environ.setdefault("MPLCONFIGDIR", str(Path("data/matplotlib").resolve()))
         import mediapipe as mp
 
@@ -45,13 +55,14 @@ class PoseTracker(BaseTracker[PoseResult]):
         pose_module = mp.solutions.pose
         self._pose = pose_module.Pose(
             static_image_mode=False,
-            model_complexity=model_complexity,
-            min_detection_confidence=min_detection_conf,
-            min_tracking_confidence=min_tracking_conf,
+            model_complexity=self._model_complexity,
+            min_detection_confidence=self._min_detection_conf,
+            min_tracking_confidence=self._min_tracking_conf,
         )
 
     def update(self, ctx: FrameContext) -> PoseResult:
         """Return pose landmarks for ``ctx``."""
+        self._ensure_initialized()
         if self._pose is None:
             return PoseResult(landmarks=[], detected=False)
         ctx.image_rgb.flags.writeable = False
@@ -71,6 +82,9 @@ class PoseTracker(BaseTracker[PoseResult]):
         """Release MediaPipe resources."""
         if self._pose is not None:
             self._pose.close()
+            self._pose = None
+            self._initialized = False
+
 
 
 def _to_landmark(item: Any) -> Landmark:

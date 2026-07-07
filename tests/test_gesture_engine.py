@@ -112,6 +112,59 @@ def test_gesture_events_are_published() -> None:
     assert received[0].handedness == "Right"
 
 
+# ---------------------------------------------------------------------------
+# Regression tests for M3 stabilization
+# ---------------------------------------------------------------------------
+
+
+def test_left_hand_open_palm_is_recognized() -> None:
+    """Open-palm on a Left hand is recognized correctly.
+
+    Regression: the handedness-aware thumb check previously gave the wrong
+    direction for Left hands, causing OPEN_PALM to return UNKNOWN.
+    """
+    result = _engine().evaluate([_hand([True, True, True, True, True], handedness="Left")])[0]
+
+    assert result.gesture is GestureType.OPEN_PALM
+
+
+def test_left_hand_thumbs_up_is_recognized() -> None:
+    """Thumbs-up on a Left hand is recognized correctly."""
+    result = _engine().evaluate(
+        [_hand([True, False, False, False, False], handedness="Left", thumb_up=True)]
+    )[0]
+
+    assert result.gesture is GestureType.THUMBS_UP
+
+
+def test_right_hand_closed_thumb_not_extended() -> None:
+    """When the thumb is not extended on a Right hand the flag is False.
+
+    Ensures the distance-fallback in _thumb_extended does not spuriously
+    fire for curled-thumb landmarks.
+    """
+    from animevision.utils.geometry import fingers_extended
+
+    result = _engine().evaluate([_hand([False, False, False, False, False])])[0]
+
+    # The hand has all fingers curled; CLOSED_FIST must win, not OPEN_PALM.
+    assert result.gesture is GestureType.CLOSED_FIST
+
+    # Also verify at the geometry level.
+    hand = _hand([False, False, False, False, False])
+    flags = fingers_extended(hand)
+    assert flags[0] is False, "Curled Right thumb must not appear extended"
+
+
+def test_gesture_unknown_when_ambiguous() -> None:
+    """An unrecognized finger pattern returns UNKNOWN, not a wrong label."""
+    # Only the ring finger up: not a defined gesture.
+    result = _engine().evaluate([_hand([False, False, False, True, False])])[0]
+
+    assert result.gesture is GestureType.UNKNOWN
+
+
+
 def _engine(
     *,
     bus: EventBus | None = None,
@@ -136,7 +189,7 @@ def _hand(
     thumb_up: bool = False,
 ) -> HandResult:
     landmarks = [Landmark(x=0.5, y=0.8, z=0.0) for _ in range(21)]
-    _set_thumb(landmarks, flags[0], thumb_up)
+    _set_thumb(landmarks, flags[0], thumb_up, handedness)
     for extended, tip, pip in zip(flags[1:], [8, 12, 16, 20], [6, 10, 14, 18], strict=True):
         landmarks[pip].y = 0.5
         landmarks[tip].y = 0.2 if extended else 0.7
@@ -149,8 +202,14 @@ def _hand(
     )
 
 
-def _set_thumb(landmarks: list[Landmark], extended: bool, thumb_up: bool) -> None:
-    landmarks[2].x = 0.50
-    landmarks[3].x = 0.55
-    landmarks[4].x = 0.72 if extended else 0.52
+
+def _set_thumb(landmarks: list[Landmark], extended: bool, thumb_up: bool, handedness: str = "Right") -> None:
+    landmarks[2].x = 0.50  # CMC
+    landmarks[3].x = 0.55  # MCP
+    if extended:
+        # Right hand: thumb extends to higher x; Left hand: to lower x.
+        landmarks[4].x = 0.72 if handedness == "Right" else 0.38
+    else:
+        landmarks[4].x = 0.52  # not extended: tip stays close to MCP
     landmarks[4].y = 0.2 if thumb_up else 0.6
+

@@ -49,16 +49,64 @@ def angle_between(a: Any, b: Any, c: Any) -> float:
 def fingers_extended(hand: Any) -> list[bool]:
     """Return rough per-finger extension flags for a hand result.
 
+    Finger order: [thumb, index, middle, ring, pinky].
+
+    For the thumb we use an x-axis heuristic that is handedness-aware:
+    a Right hand's extended thumb tip moves to *higher* x (toward the right
+    lateral side in selfie view), a Left hand's to *lower* x.  We fall back
+    to the absolute-distance heuristic when handedness is unknown so the
+    function stays useful in unit tests that pass synthetic hands without a
+    ``handedness`` attribute.
+
     This is a pure geometry helper, not gesture recognition. M3 consumes these
     booleans to classify gestures.
     """
     landmarks = hand.landmarks
     if len(landmarks) < 21:
         return [False, False, False, False, False]
+
+    handedness = getattr(hand, "handedness", "Unknown")
+    thumb_extended = _thumb_extended(landmarks, handedness)
+
     return [
-        abs(landmarks[4].x - landmarks[2].x) > abs(landmarks[3].x - landmarks[2].x),
+        thumb_extended,
         *[landmarks[tip].y < landmarks[pip].y for tip, pip in zip(_FINGER_TIPS[1:], _FINGER_PIPS[1:], strict=True)],
     ]
+
+
+def _thumb_extended(landmarks: list[Any], handedness: str) -> bool:
+    """Return whether the thumb appears extended, accounting for hand side.
+
+    In the selfie-mirror view (``mirror=True`` in FramePipeline) the camera
+    image is flipped so your right hand appears on the right side of the
+    screen.  MediaPipe processes the flipped image, so its x axis increases
+    left→right in the *already mirrored* frame.
+
+    Convention after mirroring:
+    - Right hand: extended thumb tip has *higher* x than the MCP joint
+      (thumb extends toward the right/lateral side in selfie view).
+    - Left  hand: extended thumb tip has *lower*  x than the MCP joint
+      (thumb extends toward the left/lateral side in selfie view).
+
+    We also require the tip to be farther from the CMC (landmark 2) than the
+    MCP (landmark 3) is, as a secondary sanity check.
+    """
+    tip_x = landmarks[4].x
+    mcp_x = landmarks[3].x
+    cmc_x = landmarks[2].x
+
+    # Secondary check: tip must be farther from the base than MCP is.
+    tip_far = abs(tip_x - cmc_x) > abs(mcp_x - cmc_x)
+
+    if handedness == "Right":
+        # Thumb opens towards higher x on a right hand in selfie-mirror view.
+        return tip_x > mcp_x and tip_far
+    if handedness == "Left":
+        # Thumb opens towards lower x on a left hand in selfie-mirror view.
+        return tip_x < mcp_x and tip_far
+    # Unknown handedness: fall back to distance-only check (keeps tests working).
+    return tip_far
+
 
 
 def thumb_points_up(hand: Any, min_vertical_delta: float) -> bool:

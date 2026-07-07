@@ -102,7 +102,7 @@ class DebugOverlay:
             f"Pose: {pose_status}",
             *DebugOverlay._gesture_lines(gestures or []),
             "Landmarks: hands + pose skeleton",
-            "Controls: ESC quit, F1 hide/show",
+            "Controls: ESC quit, F1/D toggle overlay",
         ]
         if perf is not None:
             lines.insert(0, f"FPS: {perf.fps():.1f}")

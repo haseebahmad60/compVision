@@ -77,7 +77,9 @@ known-first-party = ["animevision"]
 [tool.pytest.ini_options]
 minversion = "7.4"
 testpaths = ["tests"]
-addopts = "-ra -q --basetemp=.pytest_tmp"
+addopts = "-ra -q"
+cache_dir = "data/.pytest_cache"
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+

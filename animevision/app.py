@@ -32,7 +32,11 @@ logger = get_logger(__name__)
 _WINDOW_TITLE = "AnimeVision AI"
 _KEY_POLL_MS = 30
 _ESC_KEY = 27
+# F1 in OpenCV on Windows: cv2.waitKey() & 0xFF == 112 (0x70).
+# On some Windows setups the scan code is not delivered reliably so we also
+# accept 'D' (0x64 / 100) as a documented fallback toggle.
 _F1_KEY = 112
+_D_KEY = ord("d")  # fallback overlay toggle — reliable on all platforms
 _DEMO_FRAME_LIMIT = 120
 
 
@@ -145,9 +149,13 @@ class App:
                     perf.tic("hands")
                     hands = hand_tracker.update(frame_ctx)
                     perf.toc("hands")
-                    perf.tic("pose")
-                    pose = pose_tracker.update(frame_ctx)
-                    perf.toc("pose")
+                    run_pose = vision_cfg.enable_pose or self._debug_overlay
+                    if run_pose:
+                        perf.tic("pose")
+                        pose = pose_tracker.update(frame_ctx)
+                        perf.toc("pose")
+                    else:
+                        pose = PoseResult(landmarks=[], detected=False)
                     perf.tic("gestures")
                     gestures = gesture_engine.evaluate(hands)
                     perf.toc("gestures")
@@ -167,7 +175,7 @@ class App:
                 cv2.imshow(_WINDOW_TITLE, display_frame)
 
                 key = cv2.waitKey(_KEY_POLL_MS) & 0xFF
-                if key == _F1_KEY:
+                if key in (_F1_KEY, _D_KEY):
                     self._debug_overlay = not self._debug_overlay
                 if key == _ESC_KEY or not self._window_is_open(cv2):
                     break
