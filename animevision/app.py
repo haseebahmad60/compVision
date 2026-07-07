@@ -123,12 +123,21 @@ class App:
                 min_detection_conf=vision_cfg.min_detection_confidence,
                 min_tracking_conf=vision_cfg.min_tracking_confidence,
                 model_complexity=vision_cfg.model_complexity,
+                smooth_landmarks=vision_cfg.smooth_landmarks,
+                one_euro_mincutoff=vision_cfg.one_euro_mincutoff,
+                one_euro_beta=vision_cfg.one_euro_beta,
+                one_euro_dcutoff=vision_cfg.one_euro_dcutoff,
             )
             pose_tracker = PoseTracker(
                 min_detection_conf=vision_cfg.min_detection_confidence,
                 min_tracking_conf=vision_cfg.min_tracking_confidence,
                 model_complexity=vision_cfg.model_complexity,
+                smooth_landmarks=vision_cfg.smooth_landmarks,
+                one_euro_mincutoff=vision_cfg.one_euro_mincutoff,
+                one_euro_beta=vision_cfg.one_euro_beta,
+                one_euro_dcutoff=vision_cfg.one_euro_dcutoff,
             )
+
             frames_seen = 0
             while self.fsm.state is AppState.RUNNING:
                 perf.tic("read")

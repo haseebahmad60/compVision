@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter, deque
 from collections.abc import Sequence
 
 from animevision.core.config_manager import ConfigManager
@@ -14,30 +15,82 @@ from animevision.vision.hands import HandResult
 __all__ = ["GestureEngine"]
 
 
-class _FlagGesture(BaseGesture):
-    """Gesture classifier based on five finger-extension flags."""
+class _OpenPalmGesture(BaseGesture):
+    """Classifier for OPEN_PALM: all 5 fingers extended."""
 
-    def __init__(
-        self,
-        gesture_type: GestureType,
-        required: tuple[bool | None, bool | None, bool | None, bool | None, bool | None],
-        require_thumb_up: bool = False,
-    ) -> None:
-        self.gesture_type = gesture_type
-        self._required = required
-        self._require_thumb_up = require_thumb_up
+    @property
+    def gesture_type(self) -> GestureType:
+        return GestureType.OPEN_PALM
 
     def confidence(self, hand: HandResult, thresholds: GestureThresholds) -> float:
-        """Return classifier confidence for ``hand`` from ``0.0`` to ``1.0``."""
-        flags = fingers_extended(hand)
-        if self._require_thumb_up and not thumb_points_up(hand, thresholds.thumb_up_min_vertical_delta):
+        flags = fingers_extended(hand, thresholds)
+        if all(flags):
+            return 1.0
+        return 0.0
+
+
+class _ThumbsUpGesture(BaseGesture):
+    """Classifier for THUMBS_UP: thumb extended and points up, other fingers curled."""
+
+    @property
+    def gesture_type(self) -> GestureType:
+        return GestureType.THUMBS_UP
+
+    def confidence(self, hand: HandResult, thresholds: GestureThresholds) -> float:
+        flags = fingers_extended(hand, thresholds)
+        if flags[0] is True and not any(flags[1:]):
+            if thumb_points_up(hand, thresholds.thumb_up_min_vertical_delta):
+                return 1.0
+        return 0.0
+
+
+class _PointGesture(BaseGesture):
+    """Classifier for POINT: index finger extended, others curled, thumb ignored."""
+
+    @property
+    def gesture_type(self) -> GestureType:
+        return GestureType.POINT
+
+    def confidence(self, hand: HandResult, thresholds: GestureThresholds) -> float:
+        flags = fingers_extended(hand, thresholds)
+        if flags[1] is True and not any(flags[2:]):
+            return 1.0
+        return 0.0
+
+
+class _PeaceSignGesture(BaseGesture):
+    """Classifier for PEACE_SIGN: index and middle extended, ring/pinky curled, thumb ignored."""
+
+    @property
+    def gesture_type(self) -> GestureType:
+        return GestureType.PEACE_SIGN
+
+    def confidence(self, hand: HandResult, thresholds: GestureThresholds) -> float:
+        flags = fingers_extended(hand, thresholds)
+        if flags[1] is True and flags[2] is True and not flags[3] and not flags[4]:
+            return 1.0
+        return 0.0
+
+
+class _ClosedFistGesture(BaseGesture):
+    """Classifier for CLOSED_FIST: four non-thumb fingers curled.
+
+    Explicitly rejects if thumb is extended or points up.
+    """
+
+    @property
+    def gesture_type(self) -> GestureType:
+        return GestureType.CLOSED_FIST
+
+    def confidence(self, hand: HandResult, thresholds: GestureThresholds) -> float:
+        if not thresholds.enable_closed_fist:
             return 0.0
-        scored = [
-            expected == actual
-            for expected, actual in zip(self._required, flags, strict=True)
-            if expected is not None
-        ]
-        if not scored or not all(scored):
+        flags = fingers_extended(hand, thresholds)
+        if any(flags[1:]):
+            return 0.0
+        if flags[0] is True:
+            return 0.0
+        if thumb_points_up(hand, thresholds.thumb_up_min_vertical_delta):
             return 0.0
         return 1.0
 
@@ -58,20 +111,37 @@ class GestureEngine:
             min_gesture_confidence=cfg.min_gesture_confidence,
             stability_frames=cfg.stability_frames,
             thumb_up_min_vertical_delta=cfg.thumb_up_min_vertical_delta,
+            finger_extension_ratio=cfg.finger_extension_ratio,
+            thumb_extension_ratio=cfg.thumb_extension_ratio,
+            thumb_direction_tolerance=cfg.thumb_direction_tolerance,
+            debounce_window=cfg.debounce_window,
+            enable_closed_fist=cfg.enable_closed_fist,
         )
+
+
         self._bus = bus
         self._previous: dict[str, GestureType] = {}
         self._counts: dict[str, int] = {}
+        self._history: dict[str, deque[tuple[GestureType, float]]] = {}
         self._gestures: Sequence[BaseGesture] = (
-            _FlagGesture(GestureType.OPEN_PALM, (True, True, True, True, True)),
-            _FlagGesture(GestureType.CLOSED_FIST, (False, False, False, False, False)),
-            _FlagGesture(GestureType.PEACE_SIGN, (None, True, True, False, False)),
-            _FlagGesture(GestureType.POINT, (None, True, False, False, False)),
-            _FlagGesture(GestureType.THUMBS_UP, (True, None, False, False, False), True),
+            _OpenPalmGesture(),
+            _ThumbsUpGesture(),
+            _PointGesture(),
+            _PeaceSignGesture(),
+            _ClosedFistGesture(),
         )
+
 
     def evaluate(self, hands: list[HandResult]) -> list[GestureResult]:
         """Return one gesture result per detected hand and publish events."""
+        # Clear histories for hands that are no longer detected
+        detected_keys = {hand.handedness for hand in hands if hand.detected}
+        for key in list(self._history.keys()):
+            if key not in detected_keys:
+                self._history.pop(key, None)
+                self._previous.pop(key, None)
+                self._counts.pop(key, None)
+
         results = [self._evaluate_hand(hand) for hand in hands if hand.detected]
         for result in results:
             if self._bus is not None:
@@ -87,8 +157,34 @@ class GestureEngine:
         return results
 
     def _evaluate_hand(self, hand: HandResult) -> GestureResult:
-        gesture, confidence = self._classify(hand)
+        raw_gesture, raw_confidence = self._classify(hand)
         key = hand.handedness
+        window_size = self._thresholds.debounce_window
+
+        if window_size <= 1:
+            # Match current raw M3 behavior (no debounce)
+            gesture = raw_gesture
+            confidence = raw_confidence
+        else:
+            if key not in self._history:
+                self._history[key] = deque(maxlen=window_size)
+            self._history[key].append((raw_gesture, raw_confidence))
+
+            # Majority voting (mode) over the debounce window
+            counts = Counter(g for g, _ in self._history[key])
+            most_common_gesture, vote_count = counts.most_common(1)[0]
+
+            # Require strict majority (more than 50% of the window)
+            required_votes = len(self._history[key]) // 2 + 1
+
+            if vote_count >= required_votes:
+                gesture = most_common_gesture
+                matching_confidences = [c for g, c in self._history[key] if g == gesture]
+                confidence = sum(matching_confidences) / len(matching_confidences) if matching_confidences else 0.0
+            else:
+                gesture = GestureType.UNKNOWN
+                confidence = 0.0
+
         previous = self._previous.get(key)
         frame_count = self._counts.get(key, 0) + 1 if previous is gesture else 1
         self._previous[key] = gesture
@@ -106,14 +202,9 @@ class GestureEngine:
         if len(hand.landmarks) < 21 or hand.confidence < self._thresholds.min_hand_confidence:
             return GestureType.UNKNOWN, 0.0
 
-        best_type = GestureType.UNKNOWN
-        best_confidence = 0.0
         for gesture in self._gestures:
             confidence = gesture.confidence(hand, self._thresholds) * hand.confidence
-            if confidence > best_confidence:
-                best_type = gesture.gesture_type
-                best_confidence = confidence
+            if confidence >= self._thresholds.min_gesture_confidence:
+                return gesture.gesture_type, min(confidence, 1.0)
 
-        if best_confidence < self._thresholds.min_gesture_confidence:
-            return GestureType.UNKNOWN, best_confidence
-        return best_type, min(best_confidence, 1.0)
+        return GestureType.UNKNOWN, 0.0

@@ -91,11 +91,12 @@ def test_thumb_extended_left_hand_lower_x() -> None:
 
     landmarks = [SimpleNamespace(x=0.5, y=0.5, z=0.0) for _ in range(21)]
     landmarks[2].x = 0.50  # CMC
-    landmarks[3].x = 0.55  # MCP
+    landmarks[3].x = 0.45  # MCP (to the left for Left hand)
     landmarks[4].x = 0.38  # tip extended: lower x for Left hand
 
     assert _thumb_extended(landmarks, "Left") is True
     assert _thumb_extended(landmarks, "Right") is False  # wrong direction for Right
+
 
 
 def test_thumb_not_extended_unknown_handedness() -> None:
@@ -117,4 +118,45 @@ def test_overlay_toggle_key_values() -> None:
     assert ord("d") == 100
     # Sanity: 0x70 == 112
     assert 0x70 == 112
+
+
+def test_thumb_extended_dot_product_palm_facing_right_hand() -> None:
+    """Anatomical dot-product check matches palm-facing Right hand thumb."""
+    from animevision.utils.geometry import _thumb_extended  # type: ignore[attr-defined]
+
+    landmarks = [SimpleNamespace(x=0.5, y=0.5, z=0.0) for _ in range(21)]
+    # Wrist:
+    landmarks[0].x, landmarks[0].y = 0.50, 0.80
+    # Index MCP:
+    landmarks[5].x, landmarks[5].y = 0.45, 0.50
+    # Pinky MCP:
+    landmarks[17].x, landmarks[17].y = 0.55, 0.50
+
+    # Thumb CMC, MCP, TIP:
+    landmarks[2].x, landmarks[2].y = 0.45, 0.70
+    landmarks[3].x, landmarks[3].y = 0.40, 0.65
+    landmarks[4].x, landmarks[4].y = 0.30, 0.60 # extended to the left (radial)
+
+    assert _thumb_extended(landmarks, "Right") is True
+
+
+def test_thumb_extended_dot_product_back_facing_right_hand() -> None:
+    """Anatomical dot-product check matches back-facing Right hand thumb."""
+    from animevision.utils.geometry import _thumb_extended  # type: ignore[attr-defined]
+
+    landmarks = [SimpleNamespace(x=0.5, y=0.5, z=0.0) for _ in range(21)]
+    # Wrist:
+    landmarks[0].x, landmarks[0].y = 0.50, 0.80
+    # Index MCP:
+    landmarks[5].x, landmarks[5].y = 0.55, 0.50
+    # Pinky MCP:
+    landmarks[17].x, landmarks[17].y = 0.45, 0.50
+
+    # Thumb CMC, MCP, TIP:
+    landmarks[2].x, landmarks[2].y = 0.55, 0.70
+    landmarks[3].x, landmarks[3].y = 0.60, 0.65
+    landmarks[4].x, landmarks[4].y = 0.70, 0.60 # extended to the right (radial)
+
+    assert _thumb_extended(landmarks, "Right") is True
+
 

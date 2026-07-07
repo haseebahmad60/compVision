@@ -164,6 +164,115 @@ def test_gesture_unknown_when_ambiguous() -> None:
     assert result.gesture is GestureType.UNKNOWN
 
 
+def test_palm_facing_open_palm() -> None:
+    """An open palm facing the camera is recognized correctly."""
+    # To simulate palm-facing Right hand: Index MCP is to the left of Pinky MCP.
+    hand = _hand([True, True, True, True, True], handedness="Right")
+    hand.landmarks[5].x = 0.45
+    hand.landmarks[17].x = 0.55
+    # The thumb tip is to the left of thumb MCP:
+    hand.landmarks[2].x = 0.45
+    hand.landmarks[3].x = 0.40
+    hand.landmarks[4].x = 0.30
+
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.OPEN_PALM
+
+
+def test_back_facing_open_palm() -> None:
+    """An open palm with back of hand facing the camera is recognized correctly."""
+    # To simulate back-facing Right hand: Index MCP is to the right of Pinky MCP.
+    hand = _hand([True, True, True, True, True], handedness="Right")
+    hand.landmarks[5].x = 0.55
+    hand.landmarks[17].x = 0.45
+    # The thumb tip is to the right of thumb MCP:
+    hand.landmarks[2].x = 0.55
+    hand.landmarks[3].x = 0.60
+    hand.landmarks[4].x = 0.70
+
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.OPEN_PALM
+
+
+def test_closed_fist_side() -> None:
+    """A closed fist in a side orientation (horizontal/rotated) is recognized correctly."""
+    hand = _hand([False, False, False, False, False], handedness="Right")
+    # Rotate all coordinates 90 degrees around (0.5, 0.5) to simulate side orientation
+    for lm in hand.landmarks:
+        x_orig, y_orig = lm.x, lm.y
+        lm.x = 0.5 + (y_orig - 0.5)
+        lm.y = 0.5 - (x_orig - 0.5)
+
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.CLOSED_FIST
+
+
+def test_thumbs_up_not_classified_as_fist() -> None:
+    """Thumbs up should never be classified as closed fist."""
+    hand = _hand([True, False, False, False, False], handedness="Right", thumb_up=True)
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is not GestureType.CLOSED_FIST
+
+
+def test_uncertain_hand_returns_unknown_due_to_ratio() -> None:
+    """An uncertain hand with halfway curled fingers returns UNKNOWN."""
+    hand = _hand([True, True, True, True, True], handedness="Right")
+    # Move index tip to the right to bend it slightly, dropping the ratio below threshold
+    hand.landmarks[8].x = 0.65
+    hand.landmarks[8].y = 0.5
+
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.UNKNOWN
+
+
+def test_thumbs_up_is_never_classified_as_closed_fist() -> None:
+    """A thumbs up is never classified as closed fist."""
+    hand = _hand([True, False, False, False, False], thumb_up=True)
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.THUMBS_UP
+    assert result.gesture is not GestureType.CLOSED_FIST
+
+
+def test_closed_fist_with_thumb_tucked_is_closed_fist() -> None:
+    """A closed fist with thumb curled/tucked is classified as closed fist."""
+    hand = _hand([False, False, False, False, False], thumb_up=False)
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.CLOSED_FIST
+
+
+def test_closed_fist_with_thumb_upward_is_unknown() -> None:
+    """A closed fist with thumb extended upward is thumbs-up or UNKNOWN, not closed fist."""
+    hand = _hand([False, False, False, False, False], thumb_up=True)
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.UNKNOWN
+    assert result.gesture is not GestureType.CLOSED_FIST
+
+
+def test_ambiguous_thumb_returns_unknown() -> None:
+    """An ambiguous thumb (pointing up but not extended) returns UNKNOWN."""
+    hand = _hand([False, False, False, False, False], thumb_up=True)
+    result = _engine().evaluate([hand])[0]
+    assert result.gesture is GestureType.UNKNOWN
+
+
+def test_closed_fist_disabled_by_default() -> None:
+    """Closed fist evaluates to UNKNOWN under default disabled config."""
+    hand = _hand([False, False, False, False, False], thumb_up=False)
+    result = _engine(enable_closed_fist=False).evaluate([hand])[0]
+    assert result.gesture is GestureType.UNKNOWN
+    assert result.gesture is not GestureType.CLOSED_FIST
+
+
+def test_closed_fist_enabled_by_config() -> None:
+    """Closed fist is recognized when explicitly enabled by config."""
+    hand = _hand([False, False, False, False, False], thumb_up=False)
+    result = _engine(enable_closed_fist=True).evaluate([hand])[0]
+    assert result.gesture is GestureType.CLOSED_FIST
+
+
+
+
+
 
 def _engine(
     *,
@@ -171,14 +280,26 @@ def _engine(
     min_hand_confidence: float = 0.45,
     min_gesture_confidence: float = 0.7,
     stability_frames: int = 3,
+    finger_extension_ratio: float = 0.82,
+    thumb_extension_ratio: float = 0.70,
+    thumb_direction_tolerance: float = -0.15,
+    debounce_window: int = 5,
+    enable_closed_fist: bool = True,
 ) -> GestureEngine:
     cfg = SimpleNamespace(
         min_hand_confidence=min_hand_confidence,
         min_gesture_confidence=min_gesture_confidence,
         stability_frames=stability_frames,
         thumb_up_min_vertical_delta=0.06,
+        finger_extension_ratio=finger_extension_ratio,
+        thumb_extension_ratio=thumb_extension_ratio,
+        thumb_direction_tolerance=thumb_direction_tolerance,
+        debounce_window=debounce_window,
+        enable_closed_fist=enable_closed_fist,
     )
     return GestureEngine(SimpleNamespace(config=SimpleNamespace(gestures=cfg)), bus)
+
+
 
 
 def _hand(
@@ -189,6 +310,10 @@ def _hand(
     thumb_up: bool = False,
 ) -> HandResult:
     landmarks = [Landmark(x=0.5, y=0.8, z=0.0) for _ in range(21)]
+    # Set anatomically realistic MCP heights to allow knuckle checks
+    landmarks[3].y = 0.7  # Thumb MCP
+    for mcp in (5, 9, 13, 17):
+        landmarks[mcp].y = 0.6  # Knuckles
     _set_thumb(landmarks, flags[0], thumb_up, handedness)
     for extended, tip, pip in zip(flags[1:], [8, 12, 16, 20], [6, 10, 14, 18], strict=True):
         landmarks[pip].y = 0.5
@@ -202,14 +327,15 @@ def _hand(
     )
 
 
-
 def _set_thumb(landmarks: list[Landmark], extended: bool, thumb_up: bool, handedness: str = "Right") -> None:
     landmarks[2].x = 0.50  # CMC
-    landmarks[3].x = 0.55  # MCP
+    landmarks[3].x = 0.55 if handedness == "Right" else 0.45  # MCP
     if extended:
         # Right hand: thumb extends to higher x; Left hand: to lower x.
         landmarks[4].x = 0.72 if handedness == "Right" else 0.38
     else:
-        landmarks[4].x = 0.52  # not extended: tip stays close to MCP
-    landmarks[4].y = 0.2 if thumb_up else 0.6
+        # not extended: tip stays close to MCP
+        landmarks[4].x = 0.52 if handedness == "Right" else 0.48
+    landmarks[4].y = 0.2 if thumb_up else 0.65
+
 

@@ -21,6 +21,8 @@ class GestureType(Enum):
     @property
     def label(self) -> str:
         """Return a compact display label."""
+        if self is GestureType.CLOSED_FIST:
+            return "Closed Fist (experimental)"
         return self.value.replace("_", " ").title()
 
 

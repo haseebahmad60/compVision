@@ -32,6 +32,11 @@ vision:
   min_tracking_confidence: 0.5
   max_num_hands: 2
   enable_pose: false
+  smooth_landmarks: true
+  one_euro_mincutoff: 1.0
+  one_euro_beta: 0.007
+  one_euro_dcutoff: 1.0
+
 
 
 # Gesture recognition settings (M3).
@@ -40,3 +45,11 @@ gestures:
   min_gesture_confidence: 0.70
   stability_frames: 3
   thumb_up_min_vertical_delta: 0.06
+  finger_extension_ratio: 0.82
+  thumb_extension_ratio: 0.70
+  thumb_direction_tolerance: -0.15
+  debounce_window: 5
+  enable_closed_fist: false
+
+
+

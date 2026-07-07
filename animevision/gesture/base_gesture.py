@@ -19,6 +19,14 @@ class GestureThresholds:
     min_gesture_confidence: float = 0.7
     stability_frames: int = 3
     thumb_up_min_vertical_delta: float = 0.06
+    finger_extension_ratio: float = 0.82
+    thumb_extension_ratio: float = 0.70
+    thumb_direction_tolerance: float = -0.15
+    debounce_window: int = 5
+    enable_closed_fist: bool = False
+
+
+
 
 
 class BaseGesture(ABC):
