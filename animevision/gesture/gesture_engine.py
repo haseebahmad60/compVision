@@ -6,7 +6,13 @@ from collections import Counter, deque
 from collections.abc import Sequence
 
 from animevision.core.config_manager import ConfigManager
-from animevision.core.events import EventBus, GestureDetectedEvent
+from animevision.core.events import (
+    EventBus,
+    GestureActiveEvent,
+    GestureDetectedEvent,
+    GestureEndedEvent,
+    GestureStartedEvent,
+)
 from animevision.gesture.base_gesture import BaseGesture, GestureThresholds
 from animevision.gesture.gesture_types import GestureResult, GestureType
 from animevision.utils.geometry import fingers_extended, thumb_points_up
@@ -123,6 +129,8 @@ class GestureEngine:
         self._previous: dict[str, GestureType] = {}
         self._counts: dict[str, int] = {}
         self._history: dict[str, deque[tuple[GestureType, float]]] = {}
+        self._active_stable_gesture: dict[str, GestureType] = {}
+
         self._gestures: Sequence[BaseGesture] = (
             _OpenPalmGesture(),
             _ThumbsUpGesture(),
@@ -134,16 +142,25 @@ class GestureEngine:
 
     def evaluate(self, hands: list[HandResult]) -> list[GestureResult]:
         """Return one gesture result per detected hand and publish events."""
-        # Clear histories for hands that are no longer detected
         detected_keys = {hand.handedness for hand in hands if hand.detected}
-        for key in list(self._history.keys()):
+        tracked_keys = (
+            set(self._history.keys())
+            | set(self._active_stable_gesture.keys())
+            | set(self._previous.keys())
+        )
+        for key in tracked_keys:
             if key not in detected_keys:
                 self._history.pop(key, None)
                 self._previous.pop(key, None)
                 self._counts.pop(key, None)
+                prev_stable = self._active_stable_gesture.pop(key, GestureType.UNKNOWN)
+                if prev_stable is not GestureType.UNKNOWN and self._bus is not None:
+                    self._bus.publish(GestureEndedEvent(handedness=key, gesture=prev_stable))
+
 
         results = [self._evaluate_hand(hand) for hand in hands if hand.detected]
         for result in results:
+            key = result.handedness
             if self._bus is not None:
                 self._bus.publish(
                     GestureDetectedEvent(
@@ -154,6 +171,26 @@ class GestureEngine:
                         frame_count=result.frame_count,
                     )
                 )
+
+                # Transition tracking for stable gestures
+                current_stable_gesture = (
+                    result.gesture
+                    if (result.stable and result.gesture is not GestureType.UNKNOWN)
+                    else GestureType.UNKNOWN
+                )
+                prev_stable = self._active_stable_gesture.get(key, GestureType.UNKNOWN)
+                if current_stable_gesture is not prev_stable:
+                    if prev_stable is not GestureType.UNKNOWN:
+                        self._bus.publish(GestureEndedEvent(handedness=key, gesture=prev_stable))
+                    if current_stable_gesture is not GestureType.UNKNOWN:
+                        self._bus.publish(
+                            GestureStartedEvent(handedness=key, gesture=current_stable_gesture)
+                        )
+                    self._active_stable_gesture[key] = current_stable_gesture
+                elif current_stable_gesture is not GestureType.UNKNOWN:
+                    self._bus.publish(
+                        GestureActiveEvent(handedness=key, gesture=current_stable_gesture)
+                    )
         return results
 
     def _evaluate_hand(self, hand: HandResult) -> GestureResult:

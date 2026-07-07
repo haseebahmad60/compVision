@@ -52,4 +52,10 @@ gestures:
   enable_closed_fist: false
 
 
+# Visual rendering settings (M4).
+renderer:
+  max_particles: 500
+
+
+
 

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from animevision.utils.logger import get_logger
 
@@ -38,6 +39,9 @@ __all__ = [
     "CameraDroppedEvent",
     "FrameReadyEvent",
     "GestureDetectedEvent",
+    "GestureStartedEvent",
+    "GestureActiveEvent",
+    "GestureEndedEvent",
     "Handler",
     "StateChangedEvent",
     "StartupEvent",
@@ -105,6 +109,11 @@ class CameraDroppedEvent(Event):
     reason: str
 
 
+if TYPE_CHECKING:
+    from animevision.gesture.gesture_types import GestureType
+
+
+
 @dataclass(frozen=True)
 class GestureDetectedEvent(Event):
     """Published when M3 recognizes a gesture for one hand."""
@@ -114,6 +123,31 @@ class GestureDetectedEvent(Event):
     confidence: float
     stable: bool
     frame_count: int
+
+
+@dataclass(frozen=True)
+class GestureStartedEvent(Event):
+    """Published when a stable gesture starts on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
+
+@dataclass(frozen=True)
+class GestureActiveEvent(Event):
+    """Published each frame a stable gesture remains active on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
+
+@dataclass(frozen=True)
+class GestureEndedEvent(Event):
+    """Published when a stable gesture ends on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
 
 
 class EventBus:

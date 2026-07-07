@@ -3,24 +3,32 @@
 from __future__ import annotations
 
 import logging
+import math
+import random
 
+from animevision.animation import AnimationController, Tween
 from animevision.core.app_state import AppState, AppStateMachine
 from animevision.core.asset_loader import AssetLoader
 from animevision.core.camera_manager import CameraManager, FakeCamera
 from animevision.core.config_manager import ConfigManager
 from animevision.core.events import (
     CameraDroppedEvent,
+    Event,
     EventBus,
     FrameReadyEvent,
+    GestureEndedEvent,
+    GestureStartedEvent,
     ShutdownEvent,
     StartupEvent,
 )
 from animevision.core.frame_pipeline import FramePipeline
 from animevision.core.performance_monitor import PerformanceMonitor
 from animevision.gesture.gesture_engine import GestureEngine
-from animevision.gesture.gesture_types import GestureResult
+from animevision.gesture.gesture_types import GestureResult, GestureType
+from animevision.renderer import DebugBurstEffect, EffectEngine, EffectManager, ParticleSystem
 from animevision.renderer.hud.status_hud import StatusHud
 from animevision.ui.debug_overlay import DebugOverlay
+from animevision.utils.easing import ease_out_cubic
 from animevision.utils.logger import configure_logging, get_logger
 from animevision.vision.hands import HandTracker
 from animevision.vision.pose import PoseResult, PoseTracker
@@ -32,12 +40,14 @@ logger = get_logger(__name__)
 _WINDOW_TITLE = "AnimeVision AI"
 _KEY_POLL_MS = 30
 _ESC_KEY = 27
+_SPACE_KEY = 32
 # F1 in OpenCV on Windows: cv2.waitKey() & 0xFF == 112 (0x70).
 # On some Windows setups the scan code is not delivered reliably so we also
 # accept 'D' (0x64 / 100) as a documented fallback toggle.
 _F1_KEY = 112
 _D_KEY = ord("d")  # fallback overlay toggle — reliable on all platforms
 _DEMO_FRAME_LIMIT = 120
+
 
 
 class App:
@@ -106,7 +116,31 @@ class App:
         debug_overlay = DebugOverlay()
         gesture_engine = GestureEngine(self.config, self.bus)
         vision_cfg = self.config.config.vision
+        renderer_cfg = self.config.config.renderer
+        effect_engine = EffectEngine((camera_cfg.width, camera_cfg.height))
+        particle_system = ParticleSystem(max_particles=renderer_cfg.max_particles)
+        effect_manager = EffectManager()
+        active_effects: dict[str, DebugBurstEffect] = {}
+
+        def handle_gesture_started(event: Event) -> None:
+            if isinstance(event, GestureStartedEvent) and event.gesture is GestureType.OPEN_PALM:
+                effect = DebugBurstEffect(particle_system)
+                effect_manager.spawn(effect)
+                active_effects[event.handedness] = effect
+
+        def handle_gesture_ended(event: Event) -> None:
+            if isinstance(event, GestureEndedEvent) and event.handedness in active_effects:
+                active_effects[event.handedness].stop()
+                active_effects.pop(event.handedness, None)
+
+        self.bus.subscribe(GestureStartedEvent, handle_gesture_started)
+        self.bus.subscribe(GestureEndedEvent, handle_gesture_ended)
+
+        anim_controller = AnimationController()
+        debug_x = [0.0]  # mutable container for tween value
         dropped_frame = np.zeros((camera_cfg.height, camera_cfg.width, 3), dtype=np.uint8)
+
+
 
         try:
             camera.start()
@@ -167,6 +201,10 @@ class App:
                         pose = PoseResult(landmarks=[], detected=False)
                     perf.tic("gestures")
                     gestures = gesture_engine.evaluate(hands)
+                    for hand in hands:
+                        if hand.detected and hand.handedness in active_effects:
+                            x, y = hand.wrist_pixel
+                            active_effects[hand.handedness].update_position(x, y)
                     perf.toc("gestures")
                     self.bus.publish(
                         FrameReadyEvent(
@@ -175,7 +213,20 @@ class App:
                             dt=frame_ctx.dt,
                         )
                     )
-                    display_frame = frame_ctx.image_bgr
+                    dt = frame_ctx.dt
+                    anim_controller.update(dt)
+                    particle_system.update(dt)
+                    effect_manager.update(dt)
+
+                    effect_engine.clear_overlay()
+                    particle_system.draw(effect_engine.overlay_rgba)
+                    effect_manager.draw(effect_engine.overlay_rgba)
+                    if debug_x[0] > 0.0:
+                        cv2.circle(effect_engine.overlay_rgba, (int(debug_x[0]), 60), 8, (0, 0, 255, 255), -1)
+
+                    display_frame = effect_engine.compose(frame_ctx.image_bgr)
+
+
 
                 perf.mark_frame()
                 hud.draw(display_frame)
@@ -186,6 +237,30 @@ class App:
                 key = cv2.waitKey(_KEY_POLL_MS) & 0xFF
                 if key in (_F1_KEY, _D_KEY):
                     self._debug_overlay = not self._debug_overlay
+                elif key == _SPACE_KEY:
+                    cx = camera_cfg.width / 2
+                    cy = camera_cfg.height / 2
+                    for _ in range(30):
+                        angle = random.uniform(0, 2 * math.pi)
+                        speed = random.uniform(50, 250)
+                        vx = math.cos(angle) * speed
+                        vy = math.sin(angle) * speed
+                        life = random.uniform(0.5, 1.2)
+                        size = random.uniform(3, 8)
+                        color = (random.randint(50, 255), random.randint(50, 255), random.randint(50, 255))
+                        particle_system.spawn(cx, cy, vx, vy, life, color, size, fade=True)
+
+                    # Start a tween to slide a red dot across the screen
+                    anim_controller.start(
+                        Tween(
+                            start_val=0.0,
+                            end_val=float(camera_cfg.width),
+                            duration=1.2,
+                            easing_fn=ease_out_cubic,
+                            callback=lambda val: debug_x.__setitem__(0, val),
+                            on_complete=lambda: debug_x.__setitem__(0, 0.0),
+                        )
+                    )
                 if key == _ESC_KEY or not self._window_is_open(cv2):
                     break
                 frames_seen += 1

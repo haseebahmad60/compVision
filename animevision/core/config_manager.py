@@ -94,6 +94,14 @@ class GestureConfig(BaseModel):
 
 
 
+class RendererConfig(BaseModel):
+    """M4 visual rendering settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_particles: int = 500
+
+
 class AppConfig(BaseModel):
     """Top-level application configuration."""
 
@@ -104,7 +112,9 @@ class AppConfig(BaseModel):
     performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
     vision: VisionConfig = Field(default_factory=VisionConfig)
     gestures: GestureConfig = Field(default_factory=GestureConfig)
+    renderer: RendererConfig = Field(default_factory=RendererConfig)
     debug: bool = False
+
 
 
 class ConfigManager:
