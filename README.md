@@ -16,6 +16,8 @@ effects pipeline, and records the finished result as MP4, PNG, or GIF.
 | `2` | Spider-Man Web | Point to fire; pull and release an attached web |
 | `3` | Kamehameha | Hold palms together to charge, then spread to fire |
 | `4` | Magic Drawing | Point to draw; peace sign hovers; fist or open palm clears |
+| `5` | Domain Expansion | Hold both arms wide to open the domain |
+| `6` | Thunder Breathing | Raise either wrist above its shoulder to charge and strike |
 
 ## Install
 

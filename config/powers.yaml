@@ -9,6 +9,8 @@ enabled:
   - spiderman_web
   - kamehameha
   - magic_drawing
+  - domain_expansion
+  - thunder_breathing
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
@@ -20,6 +22,8 @@ keybinds:
   50: "spiderman_web"
   51: "kamehameha"
   52: "magic_drawing"
+  53: "domain_expansion"
+  54: "thunder_breathing"
 
 # Ordering for the power selector UI (M9). Empty list = discovery order.
 order: []

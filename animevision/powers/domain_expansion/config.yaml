@@ -1,0 +1,14 @@
+hold_duration: 0.85
+active_duration: 2.80
+recover_duration: 0.65
+trigger_arm_span_ratio: 2.15
+center_y_offset: 0.12
+screen_shake: 4.5
+wave_speed: 430.0
+ring_count: 6
+line_thickness: 3
+spoke_count: 18
+tint_alpha: 72
+energy_color: [70, 48, 255]
+core_color: [235, 235, 255]
+tint_color: [48, 8, 72]
