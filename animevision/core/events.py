@@ -113,7 +113,6 @@ if TYPE_CHECKING:
     from animevision.gesture.gesture_types import GestureType
 
 
-
 @dataclass(frozen=True)
 class GestureDetectedEvent(Event):
     """Published when M3 recognizes a gesture for one hand."""
@@ -147,7 +146,6 @@ class GestureEndedEvent(Event):
 
     handedness: str
     gesture: GestureType
-
 
 
 class EventBus:
@@ -186,6 +184,19 @@ class EventBus:
         if not callable(handler):
             raise TypeError(f"handler must be callable, got {handler!r}")
         self._handlers.setdefault(event_type, []).append(handler)
+
+    def unsubscribe(self, event_type: type[Event], handler: Handler) -> None:
+        """Remove a previously registered handler.
+
+        Args:
+            event_type: The event class to unsubscribe from.
+            handler: The callable handler to remove.
+        """
+        if event_type in self._handlers:
+            try:
+                self._handlers[event_type].remove(handler)
+            except ValueError:
+                pass
 
     def publish(self, event: Event) -> None:
         """Synchronously dispatch ``event`` to all matching handlers.

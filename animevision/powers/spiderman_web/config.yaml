@@ -1,0 +1,12 @@
+cooldown_duration: 0.50
+web_projectile_speed: 1900.0
+web_trail_particles: 9
+web_strand_count: 5
+web_thickness: 3
+web_glow_radius: 22
+web_lifetime: 1.2
+web_motion_boost: 0.35
+web_max_motion_boost: 650.0
+web_muzzle_radius: 34.0
+web_impact_radius: 92.0
+sound_volume: 0.72

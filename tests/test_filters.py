@@ -29,12 +29,12 @@ def test_one_euro_filter_first_value_is_returned_unfiltered() -> None:
 def test_one_euro_filter_reduces_jitter() -> None:
     """Standard deviation of filtered values is lower than raw noise."""
     random.seed(42)
-    filt = OneEuroFilter(mincutoff=1.0, beta=0.0, dcutoff=1.0) # pure low-pass filter
+    filt = OneEuroFilter(mincutoff=1.0, beta=0.0, dcutoff=1.0)  # pure low-pass filter
 
     raw_signal = [5.0 + random.normalvariate(0, 0.5) for _ in range(100)]
     filtered_signal = []
 
-    dt = 0.033 # ~30fps
+    dt = 0.033  # ~30fps
     for val in raw_signal:
         filtered_signal.append(filt.filter(val, dt))
 
@@ -46,7 +46,7 @@ def test_one_euro_filter_reduces_jitter() -> None:
         return math.sqrt(sum((x - m) ** 2 for x in lst) / len(lst))
 
     raw_std = std_dev(raw_signal)
-    filtered_std = std_dev(filtered_signal[10:]) # exclude initial convergence
+    filtered_std = std_dev(filtered_signal[10:])  # exclude initial convergence
 
     assert filtered_std < raw_std * 0.5
 

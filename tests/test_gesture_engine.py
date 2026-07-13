@@ -270,10 +270,6 @@ def test_closed_fist_enabled_by_config() -> None:
     assert result.gesture is GestureType.CLOSED_FIST
 
 
-
-
-
-
 def _engine(
     *,
     bus: EventBus | None = None,
@@ -298,8 +294,6 @@ def _engine(
         enable_closed_fist=enable_closed_fist,
     )
     return GestureEngine(SimpleNamespace(config=SimpleNamespace(gestures=cfg)), bus)
-
-
 
 
 def _hand(
@@ -327,7 +321,9 @@ def _hand(
     )
 
 
-def _set_thumb(landmarks: list[Landmark], extended: bool, thumb_up: bool, handedness: str = "Right") -> None:
+def _set_thumb(
+    landmarks: list[Landmark], extended: bool, thumb_up: bool, handedness: str = "Right"
+) -> None:
     landmarks[2].x = 0.50  # CMC
     landmarks[3].x = 0.55 if handedness == "Right" else 0.45  # MCP
     if extended:
@@ -337,5 +333,3 @@ def _set_thumb(landmarks: list[Landmark], extended: bool, thumb_up: bool, handed
         # not extended: tip stays close to MCP
         landmarks[4].x = 0.52 if handedness == "Right" else 0.48
     landmarks[4].y = 0.2 if thumb_up else 0.65
-
-

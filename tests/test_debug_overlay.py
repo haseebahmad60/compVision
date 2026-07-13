@@ -26,7 +26,8 @@ def test_status_lines_include_tracker_status() -> None:
     assert "Hands detected: 1" in lines[0]
     assert "0.75" in lines[0]
     assert "Right 0.75" in lines[1]
-    assert "Pose: detected" in lines[2]
+    assert "Hand motion:" in lines[2]
+    assert "Pose: detected" in lines[3]
 
 
 def test_status_lines_handles_missing_results() -> None:
@@ -34,7 +35,7 @@ def test_status_lines_handles_missing_results() -> None:
     lines = DebugOverlay.status_lines([], None)
 
     assert "Hands detected: 0" in lines[0]
-    assert "Pose: not detected" in lines[2]
+    assert "Pose: not detected" in lines[3]
 
 
 def test_status_lines_include_gesture_debugging() -> None:
@@ -52,6 +53,6 @@ def test_status_lines_include_gesture_debugging() -> None:
 
     lines = DebugOverlay.status_lines([], None, gestures=gestures)
 
-    assert "Left: Open Palm" in lines[3]
-    assert "conf 0.91" in lines[3]
-    assert "stable 4" in lines[3]
+    assert "Left: Open Palm" in lines[4]
+    assert "conf 0.91" in lines[4]
+    assert "stable 4" in lines[4]

@@ -25,6 +25,7 @@ def fake_camera() -> FakeCamera:
 
 def pytest_configure(config: pytest.Config) -> None:
     """Make pytest temp and cache handling robust on Windows."""
+    import os
     import sys
     import tempfile
     from pathlib import Path
@@ -33,11 +34,9 @@ def pytest_configure(config: pytest.Config) -> None:
         system_temp = tempfile.gettempdir()
 
         # Override basetemp to avoid WinError 5 in workspace root
-        config.option.basetemp = str(Path(system_temp) / "animevision_pytest_tmp")
+        config.option.basetemp = str(Path(system_temp) / f"animevision_pytest_tmp_{os.getpid()}")
 
         # Override cache_dir options to avoid WinError 5 in workspace root
         if hasattr(config.option, "cache_dir"):
             config.option.cache_dir = str(Path(system_temp) / "animevision_pytest_cache")
         config.inicfg["cache_dir"] = str(Path(system_temp) / "animevision_pytest_cache")
-
-

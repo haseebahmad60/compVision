@@ -124,7 +124,6 @@ class GestureEngine:
             enable_closed_fist=cfg.enable_closed_fist,
         )
 
-
         self._bus = bus
         self._previous: dict[str, GestureType] = {}
         self._counts: dict[str, int] = {}
@@ -138,7 +137,6 @@ class GestureEngine:
             _PeaceSignGesture(),
             _ClosedFistGesture(),
         )
-
 
     def evaluate(self, hands: list[HandResult]) -> list[GestureResult]:
         """Return one gesture result per detected hand and publish events."""
@@ -156,7 +154,6 @@ class GestureEngine:
                 prev_stable = self._active_stable_gesture.pop(key, GestureType.UNKNOWN)
                 if prev_stable is not GestureType.UNKNOWN and self._bus is not None:
                     self._bus.publish(GestureEndedEvent(handedness=key, gesture=prev_stable))
-
 
         results = [self._evaluate_hand(hand) for hand in hands if hand.detected]
         for result in results:
@@ -217,7 +214,11 @@ class GestureEngine:
             if vote_count >= required_votes:
                 gesture = most_common_gesture
                 matching_confidences = [c for g, c in self._history[key] if g == gesture]
-                confidence = sum(matching_confidences) / len(matching_confidences) if matching_confidences else 0.0
+                confidence = (
+                    sum(matching_confidences) / len(matching_confidences)
+                    if matching_confidences
+                    else 0.0
+                )
             else:
                 gesture = GestureType.UNKNOWN
                 confidence = 0.0

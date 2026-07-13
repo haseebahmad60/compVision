@@ -42,7 +42,9 @@ def test_subscribing_to_base_event_receives_subclasses() -> None:
     assert received == ["StartupEvent"]
 
 
-def test_subscriber_exception_is_logged_and_dispatch_continues(caplog: pytest.LogCaptureFixture) -> None:
+def test_subscriber_exception_is_logged_and_dispatch_continues(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """One failing subscriber does not prevent later subscribers from running."""
     bus = EventBus()
     received: list[int] = []

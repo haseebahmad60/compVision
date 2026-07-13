@@ -15,6 +15,8 @@ __all__ = [
     "ConfigValidationError",
     "GestureConfig",
     "PerformanceConfig",
+    "RecordingConfig",
+    "UiConfig",
     "PowersConfig",
     "VisionConfig",
 ]
@@ -43,9 +45,21 @@ class PowersConfig(BaseModel):
 
     enabled: list[str] = Field(default_factory=list)
     exclude: list[str] = Field(default_factory=lambda: ["_template"])
-    keybinds: dict[str, int] = Field(default_factory=dict)
+    keybinds: dict[int, str] = Field(default_factory=dict)
     order: list[str] = Field(default_factory=list)
     fault_threshold: int = 5
+
+    # M5E Visual Polish configurations
+    web_projectile_speed: float = 1900.0
+    web_trail_particles: int = 9
+    web_strand_count: int = 5
+    web_thickness: int = 3
+    web_glow_radius: int = 22
+    web_lifetime: float = 1.2
+    web_motion_boost: float = 0.35
+    web_max_motion_boost: float = 650.0
+    web_muzzle_radius: float = 34.0
+    web_impact_radius: float = 92.0
 
 
 class PerformanceConfig(BaseModel):
@@ -55,6 +69,29 @@ class PerformanceConfig(BaseModel):
 
     show_overlay: bool = False
     warn_stage_ms: float = 15.0
+    key_poll_ms: int = Field(default=1, ge=1, le=30)
+
+
+class RecordingConfig(BaseModel):
+    """M9 video, GIF, and screenshot export settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    video_fps: int = Field(default=30, ge=1, le=120)
+    video_codec: str = Field(default="mp4v", min_length=4, max_length=4)
+    gif_fps: int = Field(default=12, ge=1, le=30)
+    gif_duration_s: float = Field(default=4.0, gt=0.0, le=12.0)
+    gif_max_width: int = Field(default=640, ge=160, le=1920)
+
+
+class UiConfig(BaseModel):
+    """M9 interaction and overlay presentation settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    selector_timeout_s: float = Field(default=2.4, gt=0.0, le=10.0)
+    notice_timeout_s: float = Field(default=2.8, gt=0.0, le=10.0)
+    help_opacity: float = Field(default=0.82, ge=0.0, le=1.0)
 
 
 class VisionConfig(BaseModel):
@@ -62,17 +99,16 @@ class VisionConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    model_complexity: int = 0
+    model_complexity: int = 1
     min_detection_confidence: float = 0.6
-    min_tracking_confidence: float = 0.5
+    min_tracking_confidence: float = 0.7
     max_num_hands: int = 2
     enable_pose: bool = False
     smooth_landmarks: bool = True
-    one_euro_mincutoff: float = 1.0
-    one_euro_beta: float = 0.007
-    one_euro_dcutoff: float = 1.0
-
-
+    one_euro_mincutoff: float = 0.65
+    one_euro_beta: float = 0.035
+    one_euro_dcutoff: float = 1.2
+    async_tracking: bool = True
 
 
 class GestureConfig(BaseModel):
@@ -91,15 +127,37 @@ class GestureConfig(BaseModel):
     enable_closed_fist: bool = False
 
 
-
-
-
 class RendererConfig(BaseModel):
     """M4 visual rendering settings."""
 
     model_config = ConfigDict(extra="forbid")
 
-    max_particles: int = 500
+    max_particles: int = 900
+    bloom_enabled: bool = True
+    bloom_strength: float = 0.75
+    bloom_passes: int = Field(default=2, ge=1, le=3)
+    bloom_downsample: int = Field(default=4, ge=2, le=8)
+
+
+class PortalConfig(BaseModel):
+    """Portal-specific parameters."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    radius: float = 70.0
+    glow_strength: float = 120.0
+    particles_per_frame: int = 3
+    smoothing_beta: float = 0.05
+    lifetime: float = 5.0
+
+
+class EffectsConfig(BaseModel):
+    """Configuration for reusable visual effects."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    preset: str = "cinematic"
+    portal: PortalConfig = Field(default_factory=PortalConfig)
 
 
 class AppConfig(BaseModel):
@@ -110,11 +168,13 @@ class AppConfig(BaseModel):
     camera: CameraConfig = Field(default_factory=CameraConfig)
     powers: PowersConfig = Field(default_factory=PowersConfig)
     performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
+    recording: RecordingConfig = Field(default_factory=RecordingConfig)
+    ui: UiConfig = Field(default_factory=UiConfig)
     vision: VisionConfig = Field(default_factory=VisionConfig)
     gestures: GestureConfig = Field(default_factory=GestureConfig)
     renderer: RendererConfig = Field(default_factory=RendererConfig)
+    effects: EffectsConfig = Field(default_factory=EffectsConfig)
     debug: bool = False
-
 
 
 class ConfigManager:
@@ -125,7 +185,11 @@ class ConfigManager:
         defaults = self._load_yaml(Path(defaults_path))
         merged = dict(defaults)
         if overrides_path is not None:
-            overrides = self._load_yaml(Path(overrides_path))
+            overrides = dict(self._load_yaml(Path(overrides_path)))
+            if "effects" in overrides:
+                merged["effects"] = self._merge_dicts(
+                    merged.get("effects", {}), overrides.pop("effects")
+                )
             merged["powers"] = self._merge_dicts(merged.get("powers", {}), overrides)
 
         try:
@@ -133,6 +197,7 @@ class ConfigManager:
         except ValidationError as exc:
             raise ConfigValidationError(str(exc)) from exc
         self._data = self.config.model_dump()
+        self._merge_power_configs(self._data["powers"])
 
     def get(self, dotted_key: str, default: Any = None) -> Any:
         """Return a config value by dotted key, or ``default`` if absent."""
@@ -162,3 +227,21 @@ class ConfigManager:
             else:
                 merged[key] = value
         return merged
+
+    def _merge_power_configs(self, powers: dict[str, Any]) -> None:
+        """Merge relaxed plugin-owned YAML under ``powers.<folder>``.
+
+        Engine configuration remains strictly validated by Pydantic. Power
+        settings deliberately stay plugin-owned so adding a folder never
+        requires changing the core schema.
+        """
+        powers_dir = Path(__file__).resolve().parents[1] / "powers"
+        if not powers_dir.exists():
+            return
+        for path in powers_dir.glob("*/config.yaml"):
+            settings = self._load_yaml(path)
+            name = path.parent.name
+            current = powers.get(name, {})
+            if not isinstance(current, dict):
+                current = {}
+            powers[name] = self._merge_dicts(current, settings)

@@ -34,3 +34,15 @@ def test_effect_engine_composites_alpha() -> None:
 
     # Pixel [2,2] should remain unchanged (100, 100, 100)
     assert np.all(composed[2, 2] == [100, 100, 100])
+
+
+def test_effect_engine_bloom_spreads_emissive_color() -> None:
+    """Bloom should brighten pixels around an opaque effect."""
+    engine = EffectEngine(size=(32, 32), bloom_enabled=True, bloom_downsample=4)
+    frame = np.zeros((32, 32, 3), dtype=np.uint8)
+    engine.overlay_rgba[16, 16] = [255, 255, 255, 255]
+
+    composed = engine.compose(frame)
+
+    assert np.all(composed[16, 16] == [255, 255, 255])
+    assert composed[15, 15].max() > 0

@@ -21,10 +21,12 @@ def test_debounce_window_suppresses_flicker() -> None:
     r2 = engine.evaluate([h_point])[0]  # Window: [POINT, POINT] -> Majority: POINT (2/2)
     assert r2.gesture is GestureType.POINT
 
-    r3 = engine.evaluate([h_fist])[0]   # Window: [POINT, POINT, FIST] -> Majority: POINT (2/3)
+    r3 = engine.evaluate([h_fist])[0]  # Window: [POINT, POINT, FIST] -> Majority: POINT (2/3)
     assert r3.gesture is GestureType.POINT
 
-    r4 = engine.evaluate([h_point])[0]  # Window: [POINT, POINT, FIST, POINT] -> Majority: POINT (3/4)
+    r4 = engine.evaluate([h_point])[
+        0
+    ]  # Window: [POINT, POINT, FIST, POINT] -> Majority: POINT (3/4)
     assert r4.gesture is GestureType.POINT
 
 
@@ -40,13 +42,19 @@ def test_debounce_window_transitions_on_majority() -> None:
         engine.evaluate([h_point])
 
     # Transition sequence: 3x OPEN_PALM
-    r1 = engine.evaluate([h_open])[0]  # Window: [POINT, POINT, POINT, POINT, OPEN] -> Mode: POINT (4/5)
+    r1 = engine.evaluate([h_open])[
+        0
+    ]  # Window: [POINT, POINT, POINT, POINT, OPEN] -> Mode: POINT (4/5)
     assert r1.gesture is GestureType.POINT
 
-    r2 = engine.evaluate([h_open])[0]  # Window: [POINT, POINT, POINT, OPEN, OPEN] -> Mode: POINT (3/5)
+    r2 = engine.evaluate([h_open])[
+        0
+    ]  # Window: [POINT, POINT, POINT, OPEN, OPEN] -> Mode: POINT (3/5)
     assert r2.gesture is GestureType.POINT
 
-    r3 = engine.evaluate([h_open])[0]  # Window: [POINT, POINT, OPEN, OPEN, OPEN] -> Mode: OPEN (3/5) -> Transition!
+    r3 = engine.evaluate([h_open])[
+        0
+    ]  # Window: [POINT, POINT, OPEN, OPEN, OPEN] -> Mode: OPEN (3/5) -> Transition!
     assert r3.gesture is GestureType.OPEN_PALM
 
 
@@ -76,6 +84,8 @@ def test_debounce_unsure_returns_unknown() -> None:
     engine.evaluate([h_point])
     engine.evaluate([h_point])
     engine.evaluate([h_fist])
-    r4 = engine.evaluate([h_fist])[0] # Window: [POINT, POINT, FIST, FIST] -> Tie (2 vs 2) -> UNKNOWN
+    r4 = engine.evaluate([h_fist])[
+        0
+    ]  # Window: [POINT, POINT, FIST, FIST] -> Tie (2 vs 2) -> UNKNOWN
 
     assert r4.gesture is GestureType.UNKNOWN

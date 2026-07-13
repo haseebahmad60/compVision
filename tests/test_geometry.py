@@ -98,7 +98,6 @@ def test_thumb_extended_left_hand_lower_x() -> None:
     assert _thumb_extended(landmarks, "Right") is False  # wrong direction for Right
 
 
-
 def test_thumb_not_extended_unknown_handedness() -> None:
     """Unknown handedness falls back to distance-only check."""
     from animevision.utils.geometry import _thumb_extended  # type: ignore[attr-defined]
@@ -135,7 +134,7 @@ def test_thumb_extended_dot_product_palm_facing_right_hand() -> None:
     # Thumb CMC, MCP, TIP:
     landmarks[2].x, landmarks[2].y = 0.45, 0.70
     landmarks[3].x, landmarks[3].y = 0.40, 0.65
-    landmarks[4].x, landmarks[4].y = 0.30, 0.60 # extended to the left (radial)
+    landmarks[4].x, landmarks[4].y = 0.30, 0.60  # extended to the left (radial)
 
     assert _thumb_extended(landmarks, "Right") is True
 
@@ -155,8 +154,6 @@ def test_thumb_extended_dot_product_back_facing_right_hand() -> None:
     # Thumb CMC, MCP, TIP:
     landmarks[2].x, landmarks[2].y = 0.55, 0.70
     landmarks[3].x, landmarks[3].y = 0.60, 0.65
-    landmarks[4].x, landmarks[4].y = 0.70, 0.60 # extended to the right (radial)
+    landmarks[4].x, landmarks[4].y = 0.70, 0.60  # extended to the right (radial)
 
     assert _thumb_extended(landmarks, "Right") is True
-
-

@@ -146,7 +146,6 @@ def _thumb_extended(
     return thumb_ratio_ok and tip_far and direction_ok
 
 
-
 def thumb_points_up(hand: Any, min_vertical_delta: float) -> bool:
     """Return whether the thumb tip is clearly pointing upward."""
     landmarks = hand.landmarks
@@ -154,9 +153,10 @@ def thumb_points_up(hand: Any, min_vertical_delta: float) -> bool:
         return False
     above_wrist = float(landmarks[0].y) - float(landmarks[4].y) >= min_vertical_delta
     # Stricter: thumb tip must be above thumb MCP (3) and index MCP (5) to distinguish from fist
-    above_knuckles = float(landmarks[4].y) < float(landmarks[3].y) and float(landmarks[4].y) < float(landmarks[5].y)
+    above_knuckles = float(landmarks[4].y) < float(landmarks[3].y) and float(
+        landmarks[4].y
+    ) < float(landmarks[5].y)
     return above_wrist and above_knuckles
-
 
 
 def _coords(point: Any) -> tuple[float, float, float]:

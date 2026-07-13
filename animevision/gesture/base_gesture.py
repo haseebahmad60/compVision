@@ -26,9 +26,6 @@ class GestureThresholds:
     enable_closed_fist: bool = False
 
 
-
-
-
 class BaseGesture(ABC):
     """Abstract base class for M3 gesture classifiers."""
 

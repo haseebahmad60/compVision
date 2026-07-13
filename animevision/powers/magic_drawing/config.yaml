@@ -1,0 +1,18 @@
+drawing_color: [255, 72, 220]
+core_color: [255, 245, 255]
+drawing_thickness: 7
+glow_thickness: 25
+glow_alpha: 72
+minimum_point_distance: 2.5
+interpolation_distance: 14.0
+max_interpolation_steps: 12
+smooth_mincutoff: 0.82
+smooth_beta: 0.075
+smooth_dcutoff: 1.0
+clear_duration: 0.34
+cursor_radius: 25
+cursor_rings: 5
+spark_rate: 28.0
+spark_lifetime: 0.38
+spark_speed: 38.0
+spark_size: 2.8

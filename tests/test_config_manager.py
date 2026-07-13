@@ -15,6 +15,11 @@ def test_get_returns_defaults_from_yaml() -> None:
     assert config.get("camera.mirror") is True
     assert config.get("gestures.stability_frames") == 3
     assert config.get("powers.exclude") == ["_template"]
+    assert config.get("powers.web_muzzle_radius") == 34.0
+    assert config.get("renderer.bloom_enabled") is True
+    assert config.get("renderer.bloom_downsample") == 4
+    assert config.get("powers.kamehameha.charge_duration") == 1.35
+    assert config.get("powers.magic_drawing.drawing_thickness") == 7
     assert config.get("missing.value", "fallback") == "fallback"
 
 

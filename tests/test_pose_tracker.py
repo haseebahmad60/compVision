@@ -67,10 +67,11 @@ def test_pose_tracker_lazy_initialization(monkeypatch) -> None:
     assert initialized
 
 
-
 def _frame_context() -> FrameContext:
     image = np.zeros((10, 20, 3), dtype=np.uint8)
-    return FrameContext(image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0)
+    return FrameContext(
+        image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0
+    )
 
 
 def _pose_results() -> SimpleNamespace:

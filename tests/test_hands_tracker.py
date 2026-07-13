@@ -30,7 +30,9 @@ def test_hand_tracker_converts_mediapipe_results(monkeypatch) -> None:
 
 def test_hand_tracker_returns_empty_list_when_none_detected(monkeypatch) -> None:
     """No hands are represented as an empty list."""
-    _install_fake_mediapipe(monkeypatch, hand_results=SimpleNamespace(multi_hand_landmarks=[]), pose_results=None)
+    _install_fake_mediapipe(
+        monkeypatch, hand_results=SimpleNamespace(multi_hand_landmarks=[]), pose_results=None
+    )
     from animevision.vision.hands import HandTracker
 
     assert HandTracker().update(_frame_context()) == []
@@ -38,15 +40,15 @@ def test_hand_tracker_returns_empty_list_when_none_detected(monkeypatch) -> None
 
 def _frame_context() -> FrameContext:
     image = np.zeros((10, 20, 3), dtype=np.uint8)
-    return FrameContext(image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0)
+    return FrameContext(
+        image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0
+    )
 
 
 def _hand_results() -> SimpleNamespace:
     landmarks = [SimpleNamespace(x=i / 20, y=i / 20, z=0.0) for i in range(21)]
     hand = SimpleNamespace(landmark=landmarks)
-    handedness = SimpleNamespace(
-        classification=[SimpleNamespace(label="Right", score=0.91)]
-    )
+    handedness = SimpleNamespace(classification=[SimpleNamespace(label="Right", score=0.91)])
     return SimpleNamespace(multi_hand_landmarks=[hand], multi_handedness=[handedness])
 
 

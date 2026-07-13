@@ -20,7 +20,6 @@ def test_particle_system_spawn_respects_cap() -> None:
     for _ in range(6):
         sys.spawn(x=0.0, y=0.0, vx=1.0, vy=1.0, life=1.0, color=(255, 255, 255), size=5.0)
 
-
     active_count = sum(1 for p in sys.pool if p.active)
     assert active_count == 5
 

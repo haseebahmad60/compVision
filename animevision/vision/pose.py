@@ -122,8 +122,6 @@ class PoseTracker(BaseTracker[PoseResult]):
         self._prev_detected = False
 
 
-
-
 def _to_landmark(item: Any) -> Landmark:
     return Landmark(
         x=float(item.x),

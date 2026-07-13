@@ -28,6 +28,7 @@ class HandResult:
     wrist_pixel: tuple[int, int]
     confidence: float
     detected: bool
+    velocity_pixel: tuple[float, float] = (0.0, 0.0)
 
 
 class HandTracker(BaseTracker[list[HandResult]]):
@@ -38,11 +39,11 @@ class HandTracker(BaseTracker[list[HandResult]]):
         max_num_hands: int = 2,
         min_detection_conf: float = 0.6,
         min_tracking_conf: float = 0.5,
-        model_complexity: int = 0,
+        model_complexity: int = 1,
         smooth_landmarks: bool = True,
-        one_euro_mincutoff: float = 1.0,
-        one_euro_beta: float = 0.007,
-        one_euro_dcutoff: float = 1.0,
+        one_euro_mincutoff: float = 0.65,
+        one_euro_beta: float = 0.035,
+        one_euro_dcutoff: float = 1.2,
     ) -> None:
         """Create a MediaPipe Hands tracker."""
         os.environ.setdefault("MPLCONFIGDIR", str(Path("data/matplotlib").resolve()))
@@ -66,6 +67,7 @@ class HandTracker(BaseTracker[list[HandResult]]):
         self._filter_params = (one_euro_mincutoff, one_euro_beta, one_euro_dcutoff)
         self._filters: dict[tuple[str, int, str], OneEuroFilter] = {}
         self._prev_detected_handedness: set[str] = set()
+        self._prev_wrist_pixels: dict[str, tuple[int, int]] = {}
 
     def update(self, ctx: FrameContext) -> list[HandResult]:
         """Return all detected hands for ``ctx``."""
@@ -98,6 +100,7 @@ class HandTracker(BaseTracker[list[HandResult]]):
                         key = (handedness, i, coord)
                         if key in self._filters:
                             self._filters[key].reset()
+                self._prev_wrist_pixels.pop(handedness, None)
 
             # Apply smoothing if enabled
             if self._smooth_landmarks:
@@ -111,19 +114,32 @@ class HandTracker(BaseTracker[list[HandResult]]):
                         filtered_val = self._filters[key].filter(val, dt)
                         setattr(lm, coord, filtered_val)
 
+            wrist_pixel = landmark_to_pixel(landmarks[_WRIST_INDEX], width, height)
+            prev_wrist = self._prev_wrist_pixels.get(handedness)
+            if prev_wrist is not None and ctx.dt > 0.0:
+                velocity_pixel = (
+                    (wrist_pixel[0] - prev_wrist[0]) / ctx.dt,
+                    (wrist_pixel[1] - prev_wrist[1]) / ctx.dt,
+                )
+            else:
+                velocity_pixel = (0.0, 0.0)
+            self._prev_wrist_pixels[handedness] = wrist_pixel
+
             hands.append(
                 HandResult(
                     landmarks=landmarks,
                     handedness=handedness,
-                    wrist_pixel=landmark_to_pixel(landmarks[_WRIST_INDEX], width, height),
+                    wrist_pixel=wrist_pixel,
                     confidence=confidence,
                     detected=True,
+                    velocity_pixel=velocity_pixel,
                 )
             )
 
         self._prev_detected_handedness = current_handedness
+        for handedness in set(self._prev_wrist_pixels) - current_handedness:
+            self._prev_wrist_pixels.pop(handedness, None)
         return hands
-
 
     def close(self) -> None:
         """Release MediaPipe resources."""
