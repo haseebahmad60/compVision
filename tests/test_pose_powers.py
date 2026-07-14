@@ -96,3 +96,50 @@ def test_pose_powers_are_discovered_enabled_and_bound() -> None:
     assert config.enabled[-2:] == ["domain_expansion", "thunder_breathing"]
     assert config.keybinds[53] == "domain_expansion"
     assert config.keybinds[54] == "thunder_breathing"
+
+
+def test_thunder_breathing_hysteresis() -> None:
+    """Hysteresis allows short tracking losses without immediately resetting the charge."""
+    power = ThunderBreathingPower()
+    power.setup(_context())
+
+    # Start charging
+    power.update([], _pose(wrist_raised=True), 0.01)
+    assert power.state is ThunderState.CHARGING
+
+    # Drop tracking for 0.05s (below 0.15s limit)
+    power.update([], None, 0.05)
+    assert power.state is ThunderState.CHARGING
+
+    # Restore tracking
+    power.update([], _pose(wrist_raised=True), 0.01)
+    assert power.state is ThunderState.CHARGING
+
+    # Drop tracking for 0.20s (exceeds 0.15s limit)
+    power.update([], None, 0.20)
+    assert power.state is ThunderState.IDLE
+
+
+def test_thunder_breathing_variant_selection() -> None:
+    """Variants are determined correctly based on charge duration and pose landmarks."""
+    power = ThunderBreathingPower()
+    power.setup(_context())
+
+    # 1. Thunderclap (short charge)
+    assert power._get_selected_variant(0.4, None) == "thunderclap"
+
+    # 2. Sixfold (longer charge, normal pose)
+    assert power._get_selected_variant(0.8, None) == "sixfold"
+
+    # 3. Eightfold (both wrists raised)
+    pose_both_wrists = _pose()
+    # Raise both wrists (Y coords below shoulder Y)
+    pose_both_wrists.landmarks[15] = Landmark(0.32, 0.20, 0.0) # left wrist
+    pose_both_wrists.landmarks[16] = Landmark(0.68, 0.20, 0.0) # right wrist
+    assert power._get_selected_variant(1.5, pose_both_wrists) == "eightfold"
+
+    # 4. Godspeed (forward lean)
+    pose_lean = _pose()
+    # Bring nose close to shoulder midpoint
+    pose_lean.landmarks[0] = Landmark(0.5, 0.47, 0.0) # nose
+    assert power._get_selected_variant(1.5, pose_lean) == "godspeed"
