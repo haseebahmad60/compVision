@@ -1,0 +1,28 @@
+cooldown_duration: 1.5
+recoil_amplitude: 12.0
+recoil_frequency: 32.0
+recoil_decay: 4.8
+recoil_zoom: 1.08
+recoil_flash_decay: 4.0
+
+# Pose thresholds for dynamic confidence
+trigger_waist_level: 0.65
+trigger_wrist_hip_dist: 0.15
+trigger_elbow_flare_ratio: 1.15
+
+# Conflict claims
+priority: 2
+exclusive_group: "body_cast"
+cooldown_key: "water_cast"
+
+# Render style
+water_color: [255, 180, 80]     # BGR Cyan/Blue
+core_color: [255, 255, 255]     # BGR White core
+ribbon_thickness: 18.0
+particles_per_frame: 6
+particle_rate: 65.0
+particle_speed: 160.0
+particle_lifetime: 0.45
+particle_size: 4.2
+strike_duration: 0.75
+recover_duration: 0.50

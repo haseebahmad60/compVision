@@ -93,7 +93,8 @@ def test_pose_powers_are_discovered_enabled_and_bound() -> None:
 
     assert discovered["domain_expansion"] is DomainExpansionPower
     assert discovered["thunder_breathing"] is ThunderBreathingPower
-    assert config.enabled[-2:] == ["domain_expansion", "thunder_breathing"]
+    assert "domain_expansion" in config.enabled
+    assert "thunder_breathing" in config.enabled
     assert config.keybinds[53] == "domain_expansion"
     assert config.keybinds[54] == "thunder_breathing"
 
