@@ -13,6 +13,7 @@ enabled:
   - thunder_breathing
   - water_wheel
   - whirlpool
+  - water_dragon
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
@@ -28,6 +29,7 @@ keybinds:
   54: "thunder_breathing"
   55: "water_wheel"
   56: "whirlpool"
+  57: "water_dragon"
 
 # Ordering for the power selector UI (M9). Empty list = discovery order.
 order: []
