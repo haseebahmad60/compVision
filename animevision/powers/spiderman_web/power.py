@@ -142,6 +142,8 @@ class SpiderWebPower(BasePower):
             if dist > self._baseline_distance + 80.0:
                 self._state = "PULLING"
                 self._active_web.set_tension(1.0)
+                if self.ctx and self.ctx.post_fx:
+                    self.ctx.post_fx.trigger_zoom(target=1.06, speed=4.0, decay=2.0)
             else:
                 self._state = "ATTACHED"
                 self._active_web.set_tension(0.0)
@@ -259,6 +261,9 @@ class SpiderWebPower(BasePower):
             )
             self.ctx.effects.spawn(projectile)
             self._play_fire_sound()
+            if self.ctx.post_fx:
+                self.ctx.post_fx.trigger_shake(amplitude=4.0, frequency=24.0, decay=4.0)
+                self.ctx.post_fx.trigger_zoom(target=1.03, speed=4.0, decay=3.0)
 
     def _on_attach(self, x: float, y: float) -> None:
         """Fires when the web projectile attaches to a boundary."""
@@ -374,6 +379,9 @@ class SpiderWebPower(BasePower):
         )
         self.ctx.effects.spawn(projectile)
         self._play_fire_sound()
+        if self.ctx.post_fx:
+            self.ctx.post_fx.trigger_shake(amplitude=4.0, frequency=24.0, decay=4.0)
+            self.ctx.post_fx.trigger_zoom(target=1.03, speed=4.0, decay=3.0)
 
     def _power_config_float(self, name: str, default: float) -> float:
         """Read a numeric power setting, tolerating test doubles."""

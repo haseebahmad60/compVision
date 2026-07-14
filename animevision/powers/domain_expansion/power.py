@@ -86,6 +86,7 @@ class DomainExpansionPower(BasePower):
             if self._age >= self._number("hold_duration"):
                 self.state = DomainState.ACTIVE
                 self._age = 0.0
+                self._activate_domain()
             return
         if self.state is DomainState.ACTIVE and self._age >= self._number("active_duration"):
             self.state = DomainState.RECOVER
@@ -113,6 +114,7 @@ class DomainExpansionPower(BasePower):
         self._center = (int(origin[0]), int(origin[1]))
         self.state = DomainState.ACTIVE
         self._age = 0.0
+        self._activate_domain()
 
     def status(self) -> dict[str, Any]:
         """Expose the active phase to the HUD."""
@@ -165,3 +167,22 @@ class DomainExpansionPower(BasePower):
     def _reset(self) -> None:
         self.state = DomainState.IDLE
         self._age = 0.0
+        if self.ctx and self.ctx.post_fx:
+            p_fx = self.ctx.post_fx
+            p_fx.contrast = 1.0
+            p_fx.saturation = 1.0
+            p_fx.brightness = 1.0
+            p_fx.color_tint = (255, 255, 255)
+
+    def _activate_domain(self) -> None:
+        if self.ctx and self.ctx.post_fx:
+            p_fx = self.ctx.post_fx
+            p_fx.contrast = 1.45
+            p_fx.saturation = 0.25
+            p_fx.brightness = 0.95
+            p_fx.color_tint = (200, 180, 180)
+
+            p_fx.trigger_shake(amplitude=22.0, frequency=30.0, decay=6.0)
+            p_fx.trigger_flash(color=(255, 255, 255), alpha=0.95, decay=5.0)
+            p_fx.trigger_zoom(target=1.15, speed=6.0, decay=4.0)
+            p_fx.trigger_shockwave(center=self._center, max_radius=600.0, speed=900.0)

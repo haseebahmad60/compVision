@@ -132,6 +132,14 @@ class KamehamehaPower(BasePower):
         self._state_age = 0.0
         self._play("kamehameha_fire")
 
+        # Trigger post fx recoil on fire
+        if self.ctx and self.ctx.post_fx:
+            p_fx = self.ctx.post_fx
+            p_fx.trigger_shake(amplitude=18.0, frequency=36.0, decay=6.0)
+            p_fx.trigger_flash(color=(255, 255, 255), alpha=0.9, decay=4.0)
+            p_fx.trigger_zoom(target=1.12, speed=8.0, decay=5.0)
+            p_fx.trigger_shockwave(center=self._origin, max_radius=400.0, speed=850.0)
+
     def _update_charging(
         self,
         palms: tuple[tuple[int, int], tuple[int, int]] | None,
@@ -172,6 +180,14 @@ class KamehamehaPower(BasePower):
         self.state = KamehamehaState.FIRING
         self._state_age = 0.0
         self._play("kamehameha_fire")
+
+        # Trigger post fx recoil on fire
+        if self.ctx and self.ctx.post_fx:
+            p_fx = self.ctx.post_fx
+            p_fx.trigger_shake(amplitude=18.0, frequency=36.0, decay=6.0)
+            p_fx.trigger_flash(color=(255, 255, 255), alpha=0.9, decay=4.0)
+            p_fx.trigger_zoom(target=1.12, speed=8.0, decay=5.0)
+            p_fx.trigger_shockwave(center=self._origin, max_radius=400.0, speed=850.0)
 
     def _spawn_particles(self, dt: float, *, firing: bool) -> None:
         if self.ctx is None or self._palms is None:
