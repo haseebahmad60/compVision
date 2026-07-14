@@ -5,6 +5,17 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from animevision.renderer.passes import (
+    BloomPass,
+    CameraTransformPass,
+    ChromaticPass,
+    FlashVignettePass,
+    GradingPass,
+    HistoryPass,
+    ShockwavePass,
+)
+from animevision.renderer.post_fx_controller import PostFxController
+
 __all__ = ["EffectEngine"]
 
 
@@ -15,6 +26,7 @@ class EffectEngine:
         self,
         size: tuple[int, int],
         *,
+        post_fx: PostFxController | None = None,
         bloom_enabled: bool = False,
         bloom_strength: float = 0.75,
         bloom_passes: int = 2,
@@ -24,40 +36,53 @@ class EffectEngine:
 
         Args:
             size: Screen size as (width, height).
+            post_fx: Shared PostFxController.
+            bloom_enabled: Bloom setting override.
+            bloom_strength: Bloom strength override.
+            bloom_passes: Bloom passes override.
+            bloom_downsample: Bloom downsample override.
         """
         self.width, self.height = size
         # Pre-allocate overlay in RGBA format (height, width, 4)
         self.overlay_rgba = np.zeros((self.height, self.width, 4), dtype=np.uint8)
-        self._bloom_enabled = bloom_enabled
-        self._bloom_strength = bloom_strength
-        self._bloom_passes = bloom_passes
-        self._bloom_downsample = bloom_downsample
-        small_size = (
-            max(1, self.width // bloom_downsample),
-            max(1, self.height // bloom_downsample),
-        )
-        self._small_emissive = np.zeros((small_size[1], small_size[0], 3), dtype=np.uint8)
-        self._small_glow = np.zeros_like(self._small_emissive)
-        self._small_blurred = np.zeros_like(self._small_emissive)
-        self._glow = np.zeros((self.height, self.width, 3), dtype=np.uint8)
+
         self._alpha_bgr = np.zeros((self.height, self.width, 3), dtype=np.uint8)
         self._inverse_alpha_bgr = np.zeros_like(self._alpha_bgr)
         self._overlay_term = np.zeros_like(self._alpha_bgr)
         self._frame_term = np.zeros_like(self._alpha_bgr)
-        self._emissive = np.zeros((self.height, self.width, 3), dtype=np.uint8)
-        self._composite = np.zeros_like(self._emissive)
+        self._composite = np.zeros((self.height, self.width, 3), dtype=np.uint8)
+
+        self.post_fx = post_fx if post_fx is not None else PostFxController()
+
+        # Initialize the render pass chain in the exact composition order:
+        # composition -> distortion/shockwave -> history/afterimages -> bloom -> chromatic separation -> grading -> flash/vignette -> camera transform.
+        self._passes = [
+            ShockwavePass((self.width, self.height), self.post_fx),
+            HistoryPass((self.width, self.height), self.post_fx),
+            BloomPass(
+                (self.width, self.height),
+                self.post_fx,
+                enabled=bloom_enabled,
+                strength=bloom_strength,
+                passes=bloom_passes,
+                downsample=bloom_downsample,
+            ),
+            ChromaticPass((self.width, self.height), self.post_fx),
+            GradingPass((self.width, self.height), self.post_fx),
+            FlashVignettePass((self.width, self.height), self.post_fx),
+            CameraTransformPass((self.width, self.height), self.post_fx),
+        ]
 
     def clear_overlay(self) -> None:
         """Reset the overlay to fully transparent."""
         self.overlay_rgba.fill(0)
 
-    def compose(self, frame_bgr: np.ndarray) -> np.ndarray:
-        """Composite the transparent overlay onto a camera BGR frame.
+    def compose(self, frame_bgr: np.ndarray, dt: float = 0.033) -> np.ndarray:
+        """Composite the transparent overlay onto a camera BGR frame and run post-processing passes.
 
-        Using vectorized NumPy slicing for high performance.
+        Using vectorized NumPy slicing for high performance and preallocated buffers.
         """
-        # overlay_rgba is shape (H, W, 4)
-        # frame_bgr is shape (H, W, 3)
+        # 1. Base Composition
         overlay_color = self.overlay_rgba[:, :, :3]
         alpha = self.overlay_rgba[:, :, 3]
         cv2.merge((alpha, alpha, alpha), dst=self._alpha_bgr)
@@ -69,8 +94,6 @@ class EffectEngine:
             scale=1.0 / 255.0,
             dtype=cv2.CV_8U,
         )
-        if self._bloom_enabled:
-            np.copyto(self._emissive, self._overlay_term)
         cv2.multiply(
             frame_bgr,
             self._inverse_alpha_bgr,
@@ -79,44 +102,10 @@ class EffectEngine:
             dtype=cv2.CV_8U,
         )
         cv2.add(self._overlay_term, self._frame_term, dst=self._composite)
-        if self._bloom_enabled and np.any(self.overlay_rgba[:, :, 3]):
-            self._apply_bloom(self._composite)
-        return self._composite
 
-    def _apply_bloom(
-        self,
-        frame_bgr: np.ndarray,
-    ) -> None:
-        """Add a low-resolution emissive glow without allocating full-frame buffers."""
-        small_size = (self._small_emissive.shape[1], self._small_emissive.shape[0])
-        cv2.resize(
-            self._emissive,
-            small_size,
-            dst=self._small_emissive,
-            interpolation=cv2.INTER_AREA,
-        )
-        self._small_glow.fill(0)
-        for pass_index in range(self._bloom_passes):
-            kernel = 5 + pass_index * 4
-            cv2.GaussianBlur(
-                self._small_emissive,
-                (kernel, kernel),
-                0,
-                dst=self._small_blurred,
-            )
-            weight = self._bloom_strength / (pass_index + 1)
-            cv2.addWeighted(
-                self._small_glow,
-                1.0,
-                self._small_blurred,
-                weight,
-                0,
-                dst=self._small_glow,
-            )
-        cv2.resize(
-            self._small_glow,
-            (self.width, self.height),
-            dst=self._glow,
-            interpolation=cv2.INTER_LINEAR,
-        )
-        cv2.addWeighted(frame_bgr, 1.0, self._glow, 1.0, 0, dst=frame_bgr)
+        # 2. Run Render Pass Chain
+        current_frame = self._composite
+        for r_pass in self._passes:
+            current_frame = r_pass.process(current_frame, self.overlay_rgba, dt)
+
+        return current_frame

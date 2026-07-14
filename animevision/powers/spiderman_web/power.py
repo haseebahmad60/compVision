@@ -165,6 +165,9 @@ class SpiderWebPower(BasePower):
             if abs(self._offset_y) < 0.1:
                 self._offset_y = 0.0
 
+        if self.ctx and self.ctx.post_fx:
+            self.ctx.post_fx.swing_offset = (self._offset_x, self._offset_y)
+
     def _get_cached_fingertip(self, handedness: str | None) -> tuple[float, float] | None:
         """Get the cached fingertip position for a specific hand."""
         if handedness is None:
@@ -265,6 +268,8 @@ class SpiderWebPower(BasePower):
         self._state = "ATTACHED"
         self._anchor_pos = (x, y)
         self._shake_intensity = 8.0  # initial attachment jolt
+        if self.ctx and self.ctx.post_fx:
+            self.ctx.post_fx.trigger_shake(amplitude=8.0, frequency=30.0, decay=5.0)
 
         # Compute initial baseline distance and record initial fingertip position
         fingertip = self._get_cached_fingertip(self._attach_hand)
@@ -316,6 +321,8 @@ class SpiderWebPower(BasePower):
         self._attach_hand = None
         self._initial_fingertip = None
         self._shake_intensity = 15.0  # release snap-back shake
+        if self.ctx and self.ctx.post_fx:
+            self.ctx.post_fx.trigger_shake(amplitude=15.0, frequency=35.0, decay=6.0)
 
     def get_screen_offset(self) -> tuple[float, float]:
         """Return the current screen offset including swing displacement and camera shake."""

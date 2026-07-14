@@ -28,6 +28,7 @@ from animevision.recording import CaptureController
 from animevision.renderer import EffectEngine, EffectManager, ParticleSystem
 from animevision.renderer.hud.power_selector import PowerSelector
 from animevision.renderer.hud.status_hud import StatusHud
+from animevision.renderer.post_fx_controller import PostFxController
 from animevision.ui.debug_overlay import DebugOverlay
 from animevision.ui.help_screen import HelpScreen
 from animevision.utils.easing import ease_out_cubic
@@ -121,8 +122,12 @@ class App:
         gesture_engine = GestureEngine(self.config, self.bus)
         vision_cfg = self.config.config.vision
         renderer_cfg = self.config.config.renderer
+        post_fx = PostFxController()
+        post_fx.preset = self.config.config.effects.preset
+
         effect_engine = EffectEngine(
             (camera_cfg.width, camera_cfg.height),
+            post_fx=post_fx,
             bloom_enabled=renderer_cfg.bloom_enabled,
             bloom_strength=renderer_cfg.bloom_strength,
             bloom_passes=renderer_cfg.bloom_passes,
@@ -156,6 +161,7 @@ class App:
             frame_size=(camera_cfg.width, camera_cfg.height),
             assets=self.assets,
             audio=audio,
+            post_fx=post_fx,
         )
         power_registry = PowerRegistry()
         power_manager = PowerManager(
@@ -274,6 +280,7 @@ class App:
                     particle_system.update(dt)
                     effect_manager.update(dt)
                     power_manager.update(hands, pose, dt)
+                    post_fx.update(dt)
 
                     effect_engine.clear_overlay()
                     particle_system.draw(effect_engine.overlay_rgba)
@@ -288,15 +295,7 @@ class App:
                             -1,
                         )
 
-                    display_frame = effect_engine.compose(frame_ctx.image_bgr)
-
-                    # Apply screen offset (swing physics & camera shake)
-                    offset_x, offset_y = power_manager.get_screen_offset()
-                    if abs(offset_x) > 0.1 or abs(offset_y) > 0.1:
-                        M = np.float32([[1, 0, offset_x], [0, 1, offset_y]])
-                        display_frame = cv2.warpAffine(
-                            display_frame, M, (camera_cfg.width, camera_cfg.height)
-                        )
+                    display_frame = effect_engine.compose(frame_ctx.image_bgr, dt=dt)
 
                 perf.mark_frame()
                 selector.update(dt)

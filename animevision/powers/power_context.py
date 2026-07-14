@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from animevision.core.events import EventBus
     from animevision.renderer.effects.effect_manager import EffectManager
     from animevision.renderer.particles import ParticleSystem
+    from animevision.renderer.post_fx_controller import PostFxController
 
 __all__ = ["PowerContext"]
 
@@ -29,3 +30,4 @@ class PowerContext:
     frame_size: tuple[int, int]
     assets: AssetLoader | None = None
     audio: AudioManager | None = None
+    post_fx: PostFxController | None = None
