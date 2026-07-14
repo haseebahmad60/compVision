@@ -1,4 +1,4 @@
-"""Preallocated persistent drawing surface and adaptive point smoothing."""
+"""Persistent drawing surface with undo, eraser, palette, and energy pulse animations."""
 
 from __future__ import annotations
 
@@ -15,18 +15,54 @@ if TYPE_CHECKING:
 
 __all__ = ["MagicDrawingSurface"]
 
+# BGR Neon Palette
+PALETTE = [
+    (255, 0, 255),    # Neon Pink
+    (255, 255, 0),    # Neon Cyan
+    (0, 255, 0),      # Neon Green
+    (0, 255, 255),    # Neon Yellow
+    (180, 0, 255),    # Neon Purple
+]
+
 
 class MagicDrawingSurface:
-    """Own persistent/fade buffers and per-hand coordinate filters."""
+    """Persistent air-drawing canvas with stroke history management."""
 
     def __init__(self, size: tuple[int, int], settings: dict[str, Any]) -> None:
-        """Allocate both full-resolution buffers exactly once."""
-        width, height = size
-        self.canvas = np.zeros((height, width, 4), dtype=np.uint8)
+        """Allocate drawing and fade buffers once."""
+        self.width, self.height = size
+        self.canvas = np.zeros((self.height, self.width, 4), dtype=np.uint8)
         self._fade_canvas = np.zeros_like(self.canvas)
-        self._fade_alpha = np.zeros((height, width), dtype=np.uint8)
+        self._fade_alpha = np.zeros((self.height, self.width), dtype=np.uint8)
         self._settings = settings
         self._filters: dict[str, tuple[OneEuroFilter, OneEuroFilter]] = {}
+
+        # Stroke history and active tracking
+        self.strokes: list[dict[str, Any]] = []
+        self._active_points: list[tuple[float, float]] = []
+
+        # Draw properties
+        self.color_index = 0
+        self.eraser_mode = False
+        self._pulse_speed = 300.0  # pixels per second
+
+    @property
+    def current_color(self) -> tuple[int, int, int]:
+        """Return the active BGR palette color."""
+        return PALETTE[self.color_index]
+
+    def cycle_color(self) -> tuple[int, int, int]:
+        """Switch to the next color in the palette."""
+        self.color_index = (self.color_index + 1) % len(PALETTE)
+        return self.current_color
+
+    def undo(self) -> bool:
+        """Remove the last stroke and redraw the canvas. Return True if successful."""
+        if not self.strokes:
+            return False
+        self.strokes.pop()
+        self.redraw()
+        return True
 
     def smooth(
         self, key: str, point: tuple[int, int], dt: float
@@ -53,39 +89,121 @@ class MagicDrawingSurface:
         """Drop smoothing state when a hand leaves tracking."""
         self._filters.pop(key, None)
 
-    def segment(self, start: tuple[float, float], end: tuple[float, float]) -> None:
-        """Paint glow, body, and white core layers into the persistent canvas."""
+    def start_stroke(self) -> None:
+        """Initialize active point accumulation."""
+        self._active_points.clear()
+
+    def append_stroke_point(
+        self, point: tuple[float, float], dt: float, particles: ParticleSystem, stroke_count: int
+    ) -> None:
+        """Accumulate points in the active stroke, drawing and spawning sparks."""
+        # Bounded stroke-point storage to prevent memory leaks
+        if len(self._active_points) >= 500:
+            return
+
+        prev = self._active_points[-1] if self._active_points else None
+        self._active_points.append(point)
+
+        if prev is None:
+            return
+
+        # 1. Speed-sensitive thickness
+        dist = math.dist(prev, point)
+        speed = dist / max(1e-5, dt)
+        base_thickness = self.number("drawing_thickness")
+        # Thinner line when speed is high (max 0.001 sensitivity)
+        thickness = max(2.0, base_thickness * (1.0 - min(0.75, speed * 0.0006)))
+
+        # 2. Paint segment
+        if self.eraser_mode:
+            # Erase (write transparent 0)
+            p1 = (int(prev[0]), int(prev[1]))
+            p2 = (int(point[0]), int(point[1]))
+            cv2.line(self.canvas, p1, p2, (0, 0, 0, 0), int(thickness * 3.5), cv2.LINE_AA)
+            cv2.circle(self.canvas, p1, int(thickness * 1.75), (0, 0, 0, 0), -1, cv2.LINE_AA)
+            cv2.circle(self.canvas, p2, int(thickness * 1.75), (0, 0, 0, 0), -1, cv2.LINE_AA)
+        else:
+            self.draw_segment(prev, point, self.current_color, thickness)
+
+        # 3. Spawn sparks
+        if not self.eraser_mode:
+            rate = self.number("spark_rate")
+            count = max(1, int(rate * dt * (1.0 + speed * 0.001)))
+            self.spawn_sparks(particles, point, count, stroke_count)
+
+    def end_stroke(self) -> list[tuple[float, float]]:
+        """Commit active stroke to history and return the completed point list."""
+        pts = list(self._active_points)
+        if len(pts) >= 5:
+            # Add to completed strokes history
+            self.strokes.append({
+                "points": pts,
+                "color": self.current_color,
+                "thickness": self.number("drawing_thickness"),
+                "eraser": self.eraser_mode,
+                "pulse_age": 0.0,
+            })
+        self._active_points.clear()
+        return pts
+
+    def draw_segment(
+        self, start: tuple[float, float], end: tuple[float, float], color: tuple[int, int, int], thickness: float
+    ) -> None:
+        """Paint glow, body, and core layers with rounded joins."""
         p1 = (int(start[0]), int(start[1]))
         p2 = (int(end[0]), int(end[1]))
-        color = self.color("drawing_color")
         core = self.color("core_color")
-        cv2.line(
-            self.canvas,
-            p1,
-            p2,
-            (*color, int(self.number("glow_alpha"))),
-            int(self.number("glow_thickness")),
-            cv2.LINE_AA,
-        )
-        cv2.line(
-            self.canvas,
-            p1,
-            p2,
-            (*color, 245),
-            int(self.number("drawing_thickness")),
-            cv2.LINE_AA,
-        )
-        cv2.line(
-            self.canvas,
-            p1,
-            p2,
-            (*core, 255),
-            max(1, int(self.number("drawing_thickness")) // 3),
-            cv2.LINE_AA,
-        )
+        glow_thick = int(thickness * (self.number("glow_thickness") / self.number("drawing_thickness")))
+
+        # Round joins (circle caps on segments)
+        # 1. Glow Layer
+        cv2.line(self.canvas, p1, p2, (*color, int(self.number("glow_alpha"))), glow_thick, cv2.LINE_AA)
+        cv2.circle(self.canvas, p1, glow_thick // 2, (*color, int(self.number("glow_alpha"))), -1, cv2.LINE_AA)
+        cv2.circle(self.canvas, p2, glow_thick // 2, (*color, int(self.number("glow_alpha"))), -1, cv2.LINE_AA)
+
+        # 2. Main Color Body
+        cv2.line(self.canvas, p1, p2, (*color, 245), int(thickness), cv2.LINE_AA)
+        cv2.circle(self.canvas, p1, int(thickness // 2), (*color, 245), -1, cv2.LINE_AA)
+        cv2.circle(self.canvas, p2, int(thickness // 2), (*color, 245), -1, cv2.LINE_AA)
+
+        # 3. White Core
+        core_thick = max(1, int(thickness) // 3)
+        cv2.line(self.canvas, p1, p2, (*core, 255), core_thick, cv2.LINE_AA)
+        cv2.circle(self.canvas, p1, core_thick // 2, (*core, 255), -1, cv2.LINE_AA)
+        cv2.circle(self.canvas, p2, core_thick // 2, (*core, 255), -1, cv2.LINE_AA)
+
+    def redraw(self) -> None:
+        """Clear canvas and reconstruct all strokes in history."""
+        self.canvas.fill(0)
+        for stroke in self.strokes:
+            pts = stroke["points"]
+            color = stroke["color"]
+            thick = stroke["thickness"]
+            is_eraser = stroke["eraser"]
+
+            if len(pts) < 2:
+                continue
+
+            for i in range(1, len(pts)):
+                p1 = pts[i - 1]
+                p2 = pts[i]
+                if is_eraser:
+                    ip1 = (int(p1[0]), int(p1[1]))
+                    ip2 = (int(p2[0]), int(p2[1]))
+                    cv2.line(self.canvas, ip1, ip2, (0, 0, 0, 0), int(thick * 3.5), cv2.LINE_AA)
+                    cv2.circle(self.canvas, ip1, int(thick * 1.75), (0, 0, 0, 0), -1, cv2.LINE_AA)
+                    cv2.circle(self.canvas, ip2, int(thick * 1.75), (0, 0, 0, 0), -1, cv2.LINE_AA)
+                else:
+                    self.draw_segment(p1, p2, color, thick)
+
+    def update_pulses(self, dt: float) -> None:
+        """Age active pulses in completed strokes."""
+        for stroke in self.strokes:
+            if not stroke["eraser"]:
+                stroke["pulse_age"] += dt
 
     def composite(self, overlay: np.ndarray, fade: float = 1.0) -> None:
-        """Merge persistent pixels into an overlay, optionally with clear fade."""
+        """Composite persistent drawings onto overlay and draw flowing energy pulses."""
         source = self.canvas
         if fade < 1.0:
             np.copyto(self._fade_canvas, self.canvas)
@@ -97,7 +215,53 @@ class MagicDrawingSurface:
             )
             self._fade_canvas[:, :, 3] = self._fade_alpha
             source = self._fade_canvas
+
+        # Max composite to overlay
         np.maximum(overlay, source, out=overlay)
+
+        # Draw flowing energy pulses on active non-erasing strokes
+        if fade >= 0.95:
+            self._draw_pulses(overlay)
+
+    def _draw_pulses(self, overlay: np.ndarray) -> None:
+        for stroke in self.strokes:
+            if stroke["eraser"]:
+                continue
+            pts = stroke["points"]
+            if len(pts) < 2:
+                continue
+
+            # Calculate total path length
+            dists = [0.0]
+            for i in range(1, len(pts)):
+                dists.append(dists[-1] + math.dist(pts[i], pts[i - 1]))
+            total_len = dists[-1]
+            if total_len < 10.0:
+                continue
+
+            # Pulse distance along path
+            pulse_dist = (stroke["pulse_age"] * self._pulse_speed) % total_len
+
+            # Find point corresponding to pulse distance
+            idx = 0
+            while idx < len(dists) - 1 and dists[idx + 1] < pulse_dist:
+                idx += 1
+
+            d0 = dists[idx]
+            d1 = dists[idx + 1]
+            if abs(d1 - d0) < 1e-6:
+                pt = pts[idx]
+            else:
+                t = (pulse_dist - d0) / (d1 - d0)
+                p0 = pts[idx]
+                p1 = pts[idx + 1]
+                pt = (p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1]))
+
+            # Draw a bright glowing white core particle
+            cx, cy = int(pt[0]), int(pt[1])
+            if 0 <= cx < self.width and 0 <= cy < self.height:
+                cv2.circle(overlay, (cx, cy), 6, (*stroke["color"], 220), -1, cv2.LINE_AA)
+                cv2.circle(overlay, (cx, cy), 3, (255, 255, 255, 255), -1, cv2.LINE_AA)
 
     def spawn_sparks(
         self,
@@ -106,8 +270,8 @@ class MagicDrawingSurface:
         count: int,
         stroke_count: int,
     ) -> None:
-        """Emit a bounded deterministic sparkle cluster around the active pen."""
-        color = self.color("drawing_color")
+        """Emit a bounded sparkle cluster around the drawing pen."""
+        color = self.current_color
         for index in range(count):
             angle = stroke_count * 0.73 + index * 2.399
             speed = self.number("spark_speed")
@@ -123,8 +287,10 @@ class MagicDrawingSurface:
             )
 
     def reset(self) -> None:
-        """Clear all paint and smoothing state without reallocating buffers."""
+        """Clear all paint, strokes, and filters."""
         self.canvas.fill(0)
+        self.strokes.clear()
+        self._active_points.clear()
         self._filters.clear()
 
     def number(self, name: str) -> float:
