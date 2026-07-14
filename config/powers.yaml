@@ -14,6 +14,7 @@ enabled:
   - water_wheel
   - whirlpool
   - water_dragon
+  - flowing_dance
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
@@ -21,6 +22,7 @@ exclude:
 
 # Number-key bindings (1-9). Map keycode -> power name.
 keybinds:
+  48: "flowing_dance"
   49: "debug_power"
   50: "spiderman_web"
   51: "kamehameha"

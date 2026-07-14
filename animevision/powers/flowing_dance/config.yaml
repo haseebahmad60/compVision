@@ -1,0 +1,20 @@
+cooldown_duration: 0.5
+
+# Gesture thresholds
+trigger_min_hand_confidence: 0.50
+trigger_min_velocity: 60.0
+max_trail_length: 60
+
+# Conflict policy
+priority: 2
+exclusive_group: "hand_cast"
+cooldown_key: "water_cast"
+
+# Render style
+water_color: [255, 180, 80]     # BGR Cyan/Blue
+core_color: [255, 255, 255]     # BGR White core
+trail_thickness: 16.0
+particles_per_frame: 3
+particle_lifetime: 0.40
+particle_size: 3.5
+fade_rate: 1.2
