@@ -12,6 +12,7 @@ enabled:
   - domain_expansion
   - thunder_breathing
   - water_wheel
+  - whirlpool
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
@@ -26,6 +27,7 @@ keybinds:
   53: "domain_expansion"
   54: "thunder_breathing"
   55: "water_wheel"
+  56: "whirlpool"
 
 # Ordering for the power selector UI (M9). Empty list = discovery order.
 order: []
