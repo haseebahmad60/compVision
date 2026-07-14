@@ -177,6 +177,47 @@ class AppConfig(BaseModel):
     debug: bool = False
 
 
+_PRESETS: dict[str, dict[str, Any]] = {
+    "performance": {
+        "renderer": {
+            "bloom_enabled": False,
+            "max_particles": 300,
+        },
+        "powers": {
+            "web_trail_particles": 3,
+            "web_strand_count": 2,
+            "web_thickness": 2,
+        },
+    },
+    "balanced": {
+        "renderer": {
+            "bloom_enabled": True,
+            "bloom_passes": 1,
+            "bloom_downsample": 4,
+            "max_particles": 600,
+        },
+        "powers": {
+            "web_trail_particles": 6,
+            "web_strand_count": 4,
+            "web_thickness": 3,
+        },
+    },
+    "cinematic": {
+        "renderer": {
+            "bloom_enabled": True,
+            "bloom_passes": 2,
+            "bloom_downsample": 4,
+            "max_particles": 900,
+        },
+        "powers": {
+            "web_trail_particles": 9,
+            "web_strand_count": 5,
+            "web_thickness": 3,
+        },
+    },
+}
+
+
 class ConfigManager:
     """Load ``default.yaml`` plus optional ``powers.yaml`` overrides."""
 
@@ -184,8 +225,22 @@ class ConfigManager:
         """Load and validate application configuration."""
         defaults = self._load_yaml(Path(defaults_path))
         merged = dict(defaults)
+
+        # Read the preset name. Precedence: overrides > defaults
+        preset_name = "cinematic"
+        overrides: dict[str, Any] = {}
         if overrides_path is not None:
             overrides = dict(self._load_yaml(Path(overrides_path)))
+            preset_name = overrides.get("effects", {}).get("preset", defaults.get("effects", {}).get("preset", "cinematic"))
+        else:
+            preset_name = defaults.get("effects", {}).get("preset", "cinematic")
+
+        # Merge preset defaults
+        if preset_name in _PRESETS:
+            merged = self._merge_dicts(merged, _PRESETS[preset_name])
+
+        # Merge overrides on top
+        if overrides_path is not None:
             if "effects" in overrides:
                 merged["effects"] = self._merge_dicts(
                     merged.get("effects", {}), overrides.pop("effects")

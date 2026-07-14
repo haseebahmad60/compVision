@@ -153,6 +153,20 @@ class MagicDrawingPower(BasePower):
                 int(self._number("cursor_rings")),
             )
 
+    def fire_debug(self, origin: tuple[float, float], direction: tuple[float, float]) -> None:
+        """Draw a deterministic glowing spiral for debugging and previews."""
+        if self._surface is None:
+            return
+        cx, cy = origin
+        prev = (cx, cy)
+        for i in range(1, 35):
+            theta = i * 0.4
+            r = 10 + i * 4
+            curr = (cx + r * math.cos(theta), cy + r * math.sin(theta))
+            self._surface.segment(prev, curr)
+            prev = curr
+        self._stroke_count += 1
+
     def clear(self) -> None:
         """Begin a time-driven dissolve of the persistent canvas."""
         if self._surface is None or not np.any(self._surface.canvas[:, :, 3]):

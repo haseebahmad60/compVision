@@ -28,6 +28,10 @@ class DebugPower(BasePower):
         """Idle update."""
         pass
 
+    def fire_debug(self, origin: tuple[float, float], direction: tuple[float, float]) -> None:
+        """No-op debug fire."""
+        pass
+
     def draw(self, overlay_rgba: np.ndarray) -> None:
         """Draw a center green dot and tracking details if hands are detected."""
         if self.ctx is None:
