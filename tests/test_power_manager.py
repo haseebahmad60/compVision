@@ -115,3 +115,18 @@ def test_power_manager_fault_isolation() -> None:
     assert manager.active is not None
     assert manager.active.name == "power_b"
     assert "crashing_power" not in manager.powers
+
+
+def test_power_manager_resets_post_fx_when_switching() -> None:
+    """Persistent trails and grading cannot leak from one power into another."""
+    registry = MagicMock(spec=PowerRegistry)
+    registry.discover.return_value = {"power_a": MockPowerA, "power_b": MockPowerB}
+    post_fx = MagicMock()
+    ctx = MagicMock(spec=PowerContext)
+    ctx.post_fx = post_fx
+    manager = PowerManager(registry, ctx, ["power_a", "power_b"])
+    post_fx.reset_transient.reset_mock()
+
+    manager.switch("power_b")
+
+    post_fx.reset_transient.assert_called_once_with()

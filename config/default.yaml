@@ -5,8 +5,8 @@
 
 camera:
   index: 0           # webcam device index (0 = default camera)
-  width: 1280        # capture width (pixels)
-  height: 720        # capture height (pixels)
+  width: 960         # capture width (pixels); balanced for real-time CPU effects
+  height: 540        # capture height (pixels)
   fps: 30            # target frames per second
   mirror: true       # mirror the frame horizontally (selfie view)
 

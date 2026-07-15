@@ -25,6 +25,7 @@ class CameraTransformPass(BaseRenderPass):
         super().__init__(size)
         self.post_fx = post_fx
         self._dest_buffer = np.zeros((self.height, self.width, 3), dtype=np.uint8)
+        self._matrix = np.zeros((2, 3), dtype=np.float32)
         self._cx = self.width / 2.0
         self._cy = self.height / 2.0
 
@@ -35,6 +36,8 @@ class CameraTransformPass(BaseRenderPass):
             The warped BGR frame from the preallocated buffer.
         """
         del overlay_rgba, dt
+        if self.post_fx.preset == "performance":
+            return frame_bgr
         zoom = self.post_fx.zoom_factor
         dx, dy = self.post_fx.get_shake_offset()
         dx += self.post_fx.swing_offset[0]
@@ -49,11 +52,12 @@ class CameraTransformPass(BaseRenderPass):
         # M_total = [ [s, 0, cx*(1-s) + dx], [0, s, cy*(1-s) + dy] ]
         tx = self._cx * (1.0 - zoom) + dx
         ty = self._cy * (1.0 - zoom) + dy
-        M = np.float32([[zoom, 0, tx], [0, zoom, ty]])
+        self._matrix[0] = (zoom, 0.0, tx)
+        self._matrix[1] = (0.0, zoom, ty)
 
         cv2.warpAffine(
             frame_bgr,
-            M,
+            self._matrix,
             (self.width, self.height),
             dst=self._dest_buffer,
             flags=cv2.INTER_LINEAR,

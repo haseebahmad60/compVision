@@ -247,6 +247,7 @@ class RisingFlamePower(BasePower):
 
             # Normalized position along the trail (0.0 = tail/oldest, 1.0 = head/newest)
             t = (i + 1) / limit
+            visibility = 0.3 + 0.7 * t
             thick = max(1, int(base_thick * t))
 
             # 1. Heat distortion (very wide, wobbly, transparent gray)
@@ -258,20 +259,27 @@ class RisingFlamePower(BasePower):
                 overlay_rgba,
                 p1_wobble,
                 p2_wobble,
-                (128, 128, 128, int(20 * t)),
+                (128, 128, 128, int(28 * visibility)),
                 int(thick * 3.5),
                 cv2.LINE_AA,
             )
 
             # 2. Layer A: Backing glow (orange, semi-transparent)
-            cv2.line(overlay_rgba, p1, p2, (*bgr_fire, int(80 * t)), int(thick * 2.0), cv2.LINE_AA)
+            cv2.line(
+                overlay_rgba,
+                p1,
+                p2,
+                (*bgr_fire, int(145 * visibility)),
+                int(thick * 2.0),
+                cv2.LINE_AA,
+            )
 
             # 3. Layer B: Main fire body (yellow, higher opacity)
             cv2.line(
                 overlay_rgba,
                 p1,
                 p2,
-                (*bgr_yellow, int(180 * t)),
+                (*bgr_yellow, int(235 * visibility)),
                 int(thick * 1.2),
                 cv2.LINE_AA,
             )
@@ -281,7 +289,7 @@ class RisingFlamePower(BasePower):
                 overlay_rgba,
                 p1,
                 p2,
-                (*bgr_core, int(255 * t)),
+                (*bgr_core, int(255 * visibility)),
                 max(1, int(thick // 3)),
                 cv2.LINE_AA,
             )
@@ -335,5 +343,6 @@ class RisingFlamePower(BasePower):
         # Populate vertical trail tracing upwards
         for i in range(self._num_points):
             idx = (self._head_idx - (self._num_points - 1 - i)) % self._max_trail_length
-            self._trail_points[idx, 0] = cx
-            self._trail_points[idx, 1] = cy - i * 10.0
+            progress = i / max(1, self._num_points - 1)
+            self._trail_points[idx, 0] = cx + math.sin(i * 0.34) * 42.0 * progress
+            self._trail_points[idx, 1] = cy - i * 7.0

@@ -54,13 +54,12 @@ class FlashVignettePass(BaseRenderPass):
         intensity = self.post_fx.vignette_intensity
         if intensity > 0.01:
             # mask_float = 255.0 - (255.0 * intensity) * dist_ratio
-            np.multiply(self._dist_ratio, 255.0 * intensity, dst=self._mask_float)
-            np.subtract(255.0, self._mask_float, dst=self._mask_float)
+            np.multiply(self._dist_ratio, 255.0 * intensity, out=self._mask_float)
+            np.subtract(255.0, self._mask_float, out=self._mask_float)
 
             # Cast and merge channels
             np.clip(self._mask_float, 0, 255, out=self._mask_float)
-            self._mask_float.astype(np.uint8, copy=False, cast=True)
-            np.copyto(self._mask_uint8, self._mask_float)
+            np.copyto(self._mask_uint8, self._mask_float, casting="unsafe")
 
             cv2.merge((self._mask_uint8, self._mask_uint8, self._mask_uint8), dst=self._vignette_mask_3ch)
             cv2.multiply(frame_bgr, self._vignette_mask_3ch, dst=frame_bgr, scale=1.0 / 255.0)

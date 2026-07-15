@@ -21,7 +21,7 @@ def test_preset_config_loading() -> None:
 
     # Test loading with overrides
     cfg_override = ConfigManager("config/default.yaml", "config/powers.yaml")
-    assert cfg_override.config.effects.preset == "cinematic"
+    assert cfg_override.config.effects.preset == "performance"
     assert cfg_override.config.effects.portal.radius == 70.0
 
 

@@ -52,7 +52,10 @@ class PowerSelector:
         if not self.visible or not powers:
             return
         height, width = frame.shape[:2]
-        names = list(powers)[:9]
+        all_names = list(powers)
+        active_index = all_names.index(active_name) if active_name in all_names else 0
+        page_start = (active_index // 9) * 9
+        names = all_names[page_start : page_start + 9]
         margin = 14
         gap = 6
         strip_height = 58
@@ -68,11 +71,20 @@ class PowerSelector:
             accent = (155, 180, 200) if not selected else (80, 225, 255)
             cv2.rectangle(frame, (x, y), (x + cell_width, y + strip_height), fill, -1)
             cv2.rectangle(frame, (x, y), (x + cell_width, y + strip_height), accent, 2)
-            key = reverse_keys.get(name, ord("1") + index)
+            key = reverse_keys.get(name)
             label = powers[name].display_name.upper()
             if len(label) > 18:
                 label = label[:15] + "..."
-            cv2.putText(frame, chr(key), (x + 10, y + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, accent, 2)
+            key_label = chr(key) if key is not None else "--"
+            cv2.putText(
+                frame,
+                key_label,
+                (x + 10, y + 22),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                accent,
+                2,
+            )
             cv2.putText(
                 frame,
                 label,

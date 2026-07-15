@@ -84,10 +84,24 @@ class WaterDragonVisuals:
         # Draw the glowing dragon head
         hx, hy = int(head_x), int(head_y)
         if 0 <= hx < w and 0 <= hy < h:
-            # Glow backing
-            radial_glow(overlay, (hx, hy), int(thick * 2.2), water_color, 0.8)
-            # Head core
-            cv2.circle(overlay, (hx, hy), int(thick * 0.8), (255, 255, 255, 255), -1, cv2.LINE_AA)
+            radial_glow(overlay, (hx, hy), int(thick * 2.8), water_color, 0.8)
+            angle = math.degrees(math.atan2(ndy, ndx))
+            axes = (
+                int(thick * float(self._settings.get("head_length_scale", 2.2))),
+                int(thick * float(self._settings.get("head_height_scale", 1.35))),
+            )
+            cv2.ellipse(overlay, (hx, hy), axes, angle, 0, 360, (*water_color, 230), -1, cv2.LINE_AA)
+            cv2.ellipse(overlay, (hx, hy), axes, angle, 0, 360, (*core_color, 245), 3, cv2.LINE_AA)
+            eye_x = int(hx + ndx * thick * 0.7 + nx * thick * 0.5)
+            eye_y = int(hy + ndy * thick * 0.7 + ny * thick * 0.5)
+            cv2.circle(overlay, (eye_x, eye_y), max(2, int(thick * 0.18)), (0, 220, 255, 255), -1, cv2.LINE_AA)
+            for sign in (-1.0, 1.0):
+                horn_start = (int(hx - ndx * thick * 0.6), int(hy - ndy * thick * 0.6))
+                horn_end = (
+                    int(horn_start[0] - ndx * thick + nx * thick * sign),
+                    int(horn_start[1] - ndy * thick + ny * thick * sign),
+                )
+                cv2.line(overlay, horn_start, horn_end, (*core_color, 220), 3, cv2.LINE_AA)
 
         # Spawn splashes at the head and along the body
         if particles is not None:

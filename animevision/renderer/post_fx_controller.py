@@ -116,6 +116,25 @@ class PostFxController:
         self.trail_length = length
         self.trail_decay = decay
 
+    def reset_transient(self) -> None:
+        """Clear power-owned post effects without changing the quality preset."""
+        self.shake_amplitude = 0.0
+        self.shake_time = 0.0
+        self.swing_offset = (0.0, 0.0)
+        self.zoom_factor = 1.0
+        self.zoom_target = 1.0
+        self.flash_alpha = 0.0
+        self.vignette_intensity = 0.0
+        self.grading_preset = "none"
+        self.contrast = 1.0
+        self.saturation = 1.0
+        self.brightness = 0.0
+        self.shockwave_radius = 0.0
+        self.shockwave_max_radius = 0.0
+        self.shockwave_refraction = 0.0
+        self.trail_length = 0
+        self.chromatic_offset = 0
+
     def get_shake_offset(self) -> tuple[float, float]:
         """Compute the current translation offset from trigonometric oscillation."""
         if self.shake_amplitude <= 0.01:

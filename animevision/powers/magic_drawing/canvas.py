@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from typing import TYPE_CHECKING, Any
 
 import cv2
@@ -15,14 +16,14 @@ if TYPE_CHECKING:
 
 __all__ = ["MagicDrawingSurface"]
 
-# BGR Neon Palette
-PALETTE = [
+# Default BGR neon palette used when configuration is incomplete.
+PALETTE = (
     (255, 0, 255),    # Neon Pink
     (255, 255, 0),    # Neon Cyan
     (0, 255, 0),      # Neon Green
     (0, 255, 255),    # Neon Yellow
     (180, 0, 255),    # Neon Purple
-]
+)
 
 
 class MagicDrawingSurface:
@@ -35,6 +36,8 @@ class MagicDrawingSurface:
         self._fade_canvas = np.zeros_like(self.canvas)
         self._fade_alpha = np.zeros((self.height, self.width), dtype=np.uint8)
         self._settings = settings
+        configured_palette = settings.get("palette_colors", PALETTE)
+        self.palette = tuple(tuple(int(channel) for channel in color) for color in configured_palette)
         self._filters: dict[str, tuple[OneEuroFilter, OneEuroFilter]] = {}
 
         # Stroke history and active tracking
@@ -44,16 +47,16 @@ class MagicDrawingSurface:
         # Draw properties
         self.color_index = 0
         self.eraser_mode = False
-        self._pulse_speed = 300.0  # pixels per second
+        self._pulse_speed = self.number("pulse_speed")
 
     @property
     def current_color(self) -> tuple[int, int, int]:
         """Return the active BGR palette color."""
-        return PALETTE[self.color_index]
+        return self.palette[self.color_index]
 
     def cycle_color(self) -> tuple[int, int, int]:
         """Switch to the next color in the palette."""
-        self.color_index = (self.color_index + 1) % len(PALETTE)
+        self.color_index = (self.color_index + 1) % len(self.palette)
         return self.current_color
 
     def undo(self) -> bool:
@@ -98,7 +101,7 @@ class MagicDrawingSurface:
     ) -> None:
         """Accumulate points in the active stroke, drawing and spawning sparks."""
         # Bounded stroke-point storage to prevent memory leaks
-        if len(self._active_points) >= 500:
+        if len(self._active_points) >= int(self.number("max_stroke_points")):
             return
 
         prev = self._active_points[-1] if self._active_points else None
@@ -136,13 +139,21 @@ class MagicDrawingSurface:
         pts = list(self._active_points)
         if len(pts) >= 5:
             # Add to completed strokes history
+            distances = [0.0]
+            for index in range(1, len(pts)):
+                distances.append(distances[-1] + math.dist(pts[index], pts[index - 1]))
             self.strokes.append({
                 "points": pts,
+                "distances": distances,
+                "total_length": distances[-1],
                 "color": self.current_color,
                 "thickness": self.number("drawing_thickness"),
                 "eraser": self.eraser_mode,
                 "pulse_age": 0.0,
             })
+            if len(self.strokes) > int(self.number("max_strokes")):
+                self.strokes.pop(0)
+                self.redraw()
         self._active_points.clear()
         return pts
 
@@ -231,11 +242,8 @@ class MagicDrawingSurface:
             if len(pts) < 2:
                 continue
 
-            # Calculate total path length
-            dists = [0.0]
-            for i in range(1, len(pts)):
-                dists.append(dists[-1] + math.dist(pts[i], pts[i - 1]))
-            total_len = dists[-1]
+            dists = stroke["distances"]
+            total_len = stroke["total_length"]
             if total_len < 10.0:
                 continue
 
@@ -243,9 +251,7 @@ class MagicDrawingSurface:
             pulse_dist = (stroke["pulse_age"] * self._pulse_speed) % total_len
 
             # Find point corresponding to pulse distance
-            idx = 0
-            while idx < len(dists) - 1 and dists[idx + 1] < pulse_dist:
-                idx += 1
+            idx = min(len(dists) - 2, max(0, bisect_right(dists, pulse_dist) - 1))
 
             d0 = dists[idx]
             d1 = dists[idx + 1]

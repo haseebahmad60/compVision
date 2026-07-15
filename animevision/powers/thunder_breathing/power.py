@@ -99,8 +99,8 @@ class ThunderBreathingPower(BasePower):
             if raised is None:
                 # Wrist tracking lost hysteresis
                 self._lost_tracking_time += step
-                if self._lost_tracking_time > 0.15:  # Allow 150ms of lost tracking before resetting/firing
-                    if self._age >= 0.3:  # Fire if we have a minimum charge of 0.3s
+                if self._lost_tracking_time > self._number("tracking_grace"):
+                    if self._age >= self._number("minimum_charge"):
                         self._fire_strike(pose)
                     else:
                         self._reset()
@@ -162,6 +162,7 @@ class ThunderBreathingPower(BasePower):
         self.state = ThunderState.STRIKING
         self._age = 0.0
         self._selected_variant = "thunderclap"
+        self._apply_post_fx()
 
     def status(self) -> dict[str, Any]:
         """Expose the active phase to the HUD."""
@@ -188,9 +189,9 @@ class ThunderBreathingPower(BasePower):
         return math.sin(self._age * 61.0) * strength, math.cos(self._age * 47.0) * strength
 
     def _get_selected_variant(self, duration: float, pose: PoseResult | None) -> str:
-        if duration < 0.6:
+        if duration < self._number("sixfold_charge"):
             return "thunderclap"
-        elif duration < 1.2:
+        elif duration < self._number("advanced_charge"):
             return "sixfold"
         else:
             if self._both_wrists_raised(pose):
@@ -210,7 +211,7 @@ class ThunderBreathingPower(BasePower):
         shoulder_span = max(1e-6, abs(left_shoulder.x - right_shoulder.x))
 
         head_dist = abs(nose.y - shoulder_y)
-        return (head_dist / shoulder_span) < 0.35
+        return (head_dist / shoulder_span) < self._number("lean_ratio")
 
     def _both_wrists_raised(self, pose: PoseResult | None) -> bool:
         if pose is None or not pose.detected or len(pose.landmarks) <= _RIGHT_WRIST:
@@ -230,28 +231,40 @@ class ThunderBreathingPower(BasePower):
         self._selected_variant = self._get_selected_variant(duration, pose)
         self._cooldown_remaining = self._number("recover_duration")
 
-        # Trigger screen-wide post effects based on selected variant
+        self._apply_post_fx()
+
+        # Play audio cue
+        if self.ctx and self.ctx.audio:
+            self.ctx.audio.play("thunder_strike")
+
+    def _apply_post_fx(self) -> None:
+        """Apply the selected form's screen effects for live and preview strikes."""
         if self.ctx and self.ctx.post_fx:
             p_fx = self.ctx.post_fx
             preset = p_fx.preset
+            flash_scale = self._number("performance_flash_scale") if preset == "performance" else 1.0
 
             if self._selected_variant == "thunderclap":
                 p_fx.trigger_shake(amplitude=12.0, frequency=30.0, decay=5.0)
-                p_fx.trigger_flash(color=(255, 255, 255), alpha=0.8, decay=4.0)
+                p_fx.trigger_flash(
+                    color=(255, 255, 255),
+                    alpha=0.8 * flash_scale,
+                    decay=4.0,
+                )
                 p_fx.trigger_zoom(target=1.05, speed=5.0, decay=3.0)
             elif self._selected_variant == "sixfold":
                 p_fx.trigger_shake(amplitude=16.0, frequency=35.0, decay=5.5)
-                p_fx.trigger_flash(color=(255, 220, 0), alpha=0.85, decay=4.5)
+                p_fx.trigger_flash(color=(255, 220, 0), alpha=0.85 * flash_scale, decay=4.5)
                 p_fx.trigger_zoom(target=1.08, speed=6.0, decay=3.5)
                 p_fx.trigger_shockwave(center=self._origin, max_radius=300.0, speed=700.0)
             elif self._selected_variant == "eightfold":
                 p_fx.trigger_shake(amplitude=20.0, frequency=38.0, decay=6.0)
-                p_fx.trigger_flash(color=(255, 200, 0), alpha=0.9, decay=5.0)
+                p_fx.trigger_flash(color=(255, 200, 0), alpha=0.9 * flash_scale, decay=5.0)
                 p_fx.trigger_zoom(target=1.12, speed=8.0, decay=4.0)
                 p_fx.trigger_shockwave(center=self._origin, max_radius=400.0, speed=850.0)
             elif self._selected_variant == "godspeed":
                 p_fx.trigger_shake(amplitude=28.0, frequency=45.0, decay=7.0)
-                p_fx.trigger_flash(color=(255, 255, 255), alpha=0.95, decay=6.0)
+                p_fx.trigger_flash(color=(255, 255, 255), alpha=0.95 * flash_scale, decay=6.0)
                 p_fx.trigger_zoom(target=1.20, speed=10.0, decay=5.0)
                 p_fx.trigger_shockwave(center=self._origin, max_radius=500.0, speed=1000.0)
 
@@ -259,10 +272,6 @@ class ThunderBreathingPower(BasePower):
                 if preset != "performance":
                     p_fx.chromatic_offset = 12
                     p_fx.set_trails(length=6, decay=0.8)
-
-        # Play audio cue
-        if self.ctx and self.ctx.audio:
-            self.ctx.audio.play("thunder_strike" if hasattr(self.ctx.audio, "play") else "web_fire")
 
     def _raised_wrist(self, pose: PoseResult | None) -> tuple[int, int] | None:
         if self.ctx is None or pose is None or not pose.detected:

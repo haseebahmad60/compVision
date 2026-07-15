@@ -20,9 +20,13 @@ from animevision.core.config_manager import ConfigManager
 from animevision.core.events import EventBus
 from animevision.powers import PowerContext, PowerRegistry
 from animevision.renderer import EffectEngine, EffectManager, ParticleSystem
+from animevision.renderer.post_fx_controller import PostFxController
 
 
-def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
+def run_benchmark(
+    preset_name: str,
+    power_names: set[str] | None = None,
+) -> dict[str, dict[str, float]]:
     print("\n==========================================")
     print(f" Running Benchmark: {preset_name.upper()} PRESET")
     print("==========================================")
@@ -45,7 +49,8 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
     preview_dir.mkdir(parents=True, exist_ok=True)
 
     # Core parameters
-    width, height = 1280, 720
+    width = config.config.camera.width
+    height = config.config.camera.height
     dt = 1.0 / 30.0
 
     # Registry
@@ -56,6 +61,8 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
     results: dict[str, dict[str, float]] = {}
 
     for name in config.config.powers.enabled:
+        if power_names is not None and name not in power_names:
+            continue
         if name not in discovered:
             print(f"Skipping {name} (not discovered)")
             continue
@@ -70,6 +77,8 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
         anim_controller = MagicMock()
         event_bus = EventBus()
         asset_loader = AssetLoader()
+        post_fx = PostFxController()
+        post_fx.preset = preset_name
 
         ctx = PowerContext(
             config=config,
@@ -80,6 +89,7 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
             frame_size=(width, height),
             assets=asset_loader,
             audio=audio_manager,
+            post_fx=post_fx,
         )
 
         power.setup(ctx)
@@ -95,6 +105,7 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
         # Instantiate effect engine for this run
         effect_engine = EffectEngine(
             (width, height),
+            post_fx=post_fx,
             bloom_enabled=config.config.renderer.bloom_enabled,
             bloom_strength=config.config.renderer.bloom_strength,
             bloom_passes=config.config.renderer.bloom_passes,
@@ -106,18 +117,20 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
         t_draws = []
         t_comps = []
 
-        # Run 40 frames
+        # Run enough frames to capture short-lived impacts and persistent powers.
         capture_frame = None
-        for frame in range(40):
+        best_visual_delta = -1.0
+        for frame in range(36):
             # 1. Update phase
             t0 = time.perf_counter()
             particle_system.update(dt)
             effect_manager.update(dt)
             power.update([], None, dt)
+            post_fx.update(dt)
             t_updates.append(time.perf_counter() - t0)
 
             # Trigger debug fire at frame 10
-            if frame == 10:
+            if frame == 6:
                 power.fire_debug((width // 2, height // 2), (300.0, -100.0))
 
             # 2. Draw phase
@@ -130,11 +143,13 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
 
             # 3. Composition / Post-processing phase
             t0 = time.perf_counter()
-            composited = effect_engine.compose(bg_frame.copy())
+            composited = effect_engine.compose(bg_frame, dt=dt)
             t_comps.append(time.perf_counter() - t0)
 
-            # Capture frame shortly after trigger
-            if frame == 25:
+            alpha = effect_engine.overlay_rgba[:, :, 3]
+            visual_score = float(np.count_nonzero(alpha)) + float(alpha.sum()) / 255.0
+            if frame >= 6 and visual_score > best_visual_delta:
+                best_visual_delta = visual_score
                 capture_frame = composited.copy()
 
         # Teardown power
@@ -169,8 +184,8 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
         # We divide vertically in the center
         half_w = width // 2
         split_frame = np.zeros((height, width, 3), dtype=np.uint8)
-        split_frame[:, :half_w] = bg_frame[:, :half_w]
-        split_frame[:, half_w:] = capture_frame[:, half_w:]
+        split_frame[:, :half_w] = cv2.resize(bg_frame, (half_w, height))
+        split_frame[:, half_w:] = cv2.resize(capture_frame, (half_w, height))
 
         # Draw divider line
         cv2.line(split_frame, (half_w, 0), (half_w, height), (120, 120, 120), 2, cv2.LINE_AA)
@@ -185,7 +200,7 @@ def run_benchmark(preset_name: str) -> dict[str, dict[str, float]]:
             cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 220, 255), 2, cv2.LINE_AA
         )
 
-        # Save desktop-resolution preview (1280x720)
+        # Save a preview at the configured runtime resolution.
         preview_path = preview_dir / f"{name}_preview.png"
         cv2.imwrite(str(preview_path), split_frame)
 

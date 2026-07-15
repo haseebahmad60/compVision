@@ -39,6 +39,7 @@ class HistoryPass(BaseRenderPass):
 
         self._write_index = 0
         self._count = 0
+        self._active_shape = (0, 0, 0)
 
         # Preallocated temp resize buffer
         self._resized_temp = np.zeros_like(self._buffers[0])
@@ -63,11 +64,18 @@ class HistoryPass(BaseRenderPass):
 
         if limit_len <= 0:
             self._count = 0
+            self._write_index = 0
+            self._active_shape = (0, 0, 0)
             return frame_bgr
 
         # Resolution limits
         scaled_w = int(self.width * scale)
         scaled_h = int(self.height * scale)
+        active_shape = (limit_len, scaled_w, scaled_h)
+        if active_shape != self._active_shape:
+            self._write_index = 0
+            self._count = 0
+            self._active_shape = active_shape
 
         # 2. Write current frame to circular buffer
         # Slice target preallocated buffer to fit scaled size

@@ -52,6 +52,8 @@ _D_KEY = ord("d")  # fallback overlay toggle — reliable on all platforms
 _W_KEY = ord("w")  # debug: fire web from screen center toward right edge
 _H_KEY = ord("h")
 _P_KEY = ord("p")
+_PREVIOUS_POWER_KEY = ord("[")
+_NEXT_POWER_KEY = ord("]")
 _DEMO_FRAME_LIMIT = 120
 
 
@@ -372,7 +374,15 @@ class App:
                             origin=(camera_cfg.width / 2, camera_cfg.height / 2),
                             direction=(1.0, -0.3),
                         )
-                elif ord("1") <= key <= ord("9"):
+                elif key in (_PREVIOUS_POWER_KEY, _NEXT_POWER_KEY):
+                    names = list(power_manager.powers)
+                    if names:
+                        active_name = power_manager.active.name if power_manager.active else names[0]
+                        active_index = names.index(active_name)
+                        step = -1 if key == _PREVIOUS_POWER_KEY else 1
+                        power_manager.switch(names[(active_index + step) % len(names)])
+                        selector.reveal()
+                elif ord("0") <= key <= ord("9"):
                     power_name = powers_cfg.keybinds.get(key)
                     if power_name:
                         power_manager.switch(power_name)

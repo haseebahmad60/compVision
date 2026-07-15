@@ -81,6 +81,8 @@ class PowerManager:
                     exc,
                 )
 
+        self._reset_post_fx()
+
         self.active = self.powers[name]
         try:
             self.active.setup(self._ctx)
@@ -156,12 +158,19 @@ class PowerManager:
             self.active.teardown()
         except Exception as exc:  # noqa: BLE001
             logger.warning("Error tearing down disabled power '%s': %s", name, exc)
+        self._reset_post_fx()
         self.powers.pop(name, None)
         self.active = None
 
         # Auto-switch to next power if available
         if self.powers:
             self.switch(list(self.powers.keys())[0])
+
+    def _reset_post_fx(self) -> None:
+        """Prevent a power's persistent render settings leaking into the next one."""
+        post_fx = getattr(self._ctx, "post_fx", None)
+        if post_fx is not None:
+            post_fx.reset_transient()
 
     def get_screen_offset(self) -> tuple[float, float]:
         """Get the current screen offset from the active power.

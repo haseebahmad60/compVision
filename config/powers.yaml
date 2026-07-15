@@ -56,7 +56,7 @@ web_muzzle_radius: 34.0
 web_impact_radius: 92.0
 
 effects:
-  preset: "cinematic"
+  preset: "performance"
   portal:
     radius: 70.0
     glow_strength: 120.0

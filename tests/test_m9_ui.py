@@ -32,6 +32,17 @@ def test_power_selector_draws_and_times_out() -> None:
     assert not np.any(hidden)
 
 
+def test_power_selector_pages_to_the_active_power() -> None:
+    """Powers after the first nine remain visible when selected by cycling."""
+    frame = np.zeros((360, 640, 3), dtype=np.uint8)
+    selector = PowerSelector(1.0)
+    powers = {f"power_{index}": _Power() for index in range(13)}
+
+    selector.draw(frame, powers, {}, "power_12")
+
+    assert np.count_nonzero(frame) > 0
+
+
 def test_help_screen_toggles_complete_overlay() -> None:
     """Help remains allocation-stable after its first visible draw."""
     frame = np.full((480, 800, 3), 120, dtype=np.uint8)

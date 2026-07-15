@@ -11,7 +11,7 @@ import numpy as np
 from animevision.core.events import GestureEndedEvent, GestureStartedEvent
 from animevision.gesture.gesture_types import GestureType
 from animevision.powers.base_power import BasePower
-from animevision.powers.magic_drawing.canvas import PALETTE, MagicDrawingSurface
+from animevision.powers.magic_drawing.canvas import MagicDrawingSurface
 from animevision.powers.magic_drawing.gestures import (
     CLEAR_GESTURES,
     DRAW_GESTURE,
@@ -100,6 +100,17 @@ class MagicDrawingPower(BasePower):
             "spark_lifetime",
             "spark_speed",
             "spark_size",
+            "pulse_speed",
+            "max_stroke_points",
+            "max_strokes",
+            "palette_colors",
+            "rune_min_stroke_length",
+            "rune_closure_ratio",
+            "rune_min_confidence",
+            "rune_margin_threshold",
+            "cast_cooldown",
+            "cast_announcement_duration",
+            "debug_rune_radius",
         )
         self._cfg = {key: self._config(key, 0.0) for key in keys}
         self._surface = MagicDrawingSurface(ctx.frame_size, self._cfg)
@@ -160,7 +171,8 @@ class MagicDrawingPower(BasePower):
             # relative to the horizontal position.
             if point[1] < 0.1 * height:
                 x_pct = point[0] / width
-                color_idx = min(len(PALETTE) - 1, max(0, int(x_pct * len(PALETTE))))
+                palette_size = len(self._surface.palette)
+                color_idx = min(palette_size - 1, max(0, int(x_pct * palette_size)))
                 self._surface.color_index = color_idx
                 # Do not draw while selecting color
                 self._last_points.pop(key, None)
@@ -213,8 +225,8 @@ class MagicDrawingPower(BasePower):
         cv2.rectangle(overlay_rgba, (0, 0), (width, bar_height), (20, 20, 20, 150), -1)
 
         # Draw color nodes
-        node_width = width // len(PALETTE)
-        for i, col in enumerate(PALETTE):
+        node_width = width // len(self._surface.palette)
+        for i, col in enumerate(self._surface.palette):
             cx = i * node_width + node_width // 2
             cy = bar_height // 2
             is_active = (self._surface.color_index == i) and not self._surface.eraser_mode
@@ -247,26 +259,52 @@ class MagicDrawingPower(BasePower):
                 (width // 2 - 140, height // 2 - 180),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.9,
-                (255, 255, 255, int(255 * (self._last_cast_time / 1.5))),
+                (
+                    255,
+                    255,
+                    255,
+                    int(255 * self._last_cast_time / self._number("cast_announcement_duration")),
+                ),
                 3,
                 cv2.LINE_AA,
             )
 
     def fire_debug(self, origin: tuple[float, float], direction: tuple[float, float]) -> None:
-        """Draw a deterministic glowing spiral and cast a portal for previews."""
+        """Draw a deterministic layered rune and cast a portal for previews."""
         if self._surface is None or self.ctx is None:
             return
         cx, cy = origin
-        prev = (cx, cy)
-        for i in range(1, 35):
-            theta = i * 0.4
-            r = 10 + i * 4
-            curr = (cx + r * math.cos(theta), cy + r * math.sin(theta))
-            self._surface.draw_segment(prev, curr, self._surface.current_color, self._number("drawing_thickness"))
-            prev = curr
+        radius = self._number("debug_rune_radius")
+        thickness = self._number("drawing_thickness")
+        for scale, segments in ((1.0, 48), (0.58, 32)):
+            points = [
+                (
+                    cx + radius * scale * math.cos(index * math.tau / segments),
+                    cy + radius * scale * math.sin(index * math.tau / segments),
+                )
+                for index in range(segments)
+            ]
+            for index, point in enumerate(points):
+                self._surface.draw_segment(
+                    points[index - 1],
+                    point,
+                    self._surface.current_color,
+                    thickness,
+                )
+        star = []
+        for index in range(10):
+            angle = -math.pi / 2.0 + index * math.pi / 5.0
+            point_radius = radius * (0.48 if index % 2 == 0 else 0.2)
+            star.append((cx + math.cos(angle) * point_radius, cy + math.sin(angle) * point_radius))
+        for index, point in enumerate(star):
+            self._surface.draw_segment(
+                star[index - 1],
+                point,
+                self._surface.current_color,
+                thickness,
+            )
         self._stroke_count += 1
 
-        # Trigger portal on fire_debug
         portal = PortalEffect(cx, cy, self.ctx.particles, self.ctx.config.config.effects.portal)
         self.ctx.effects.spawn(portal)
 
@@ -343,17 +381,17 @@ class MagicDrawingPower(BasePower):
 
         rune = self._recognizer.recognize(
             stroke_pts,
-            min_stroke_length=100.0,
-            closure_ratio_threshold=0.35,
-            min_confidence=0.70,
-            margin_threshold=0.08,
+            min_stroke_length=self._number("rune_min_stroke_length"),
+            closure_ratio_threshold=self._number("rune_closure_ratio"),
+            min_confidence=self._number("rune_min_confidence"),
+            margin_threshold=self._number("rune_margin_threshold"),
         )
 
         if rune is not None:
             cx, cy = centroid(stroke_pts)
-            self._cast_cooldown = 1.2
+            self._cast_cooldown = self._number("cast_cooldown")
             self._last_cast_rune = rune
-            self._last_cast_time = 1.5
+            self._last_cast_time = self._number("cast_announcement_duration")
 
             # Trigger standard cinematic recoil effects
             if self.ctx.post_fx:

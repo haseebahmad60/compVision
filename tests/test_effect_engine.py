@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from animevision.renderer.effect_engine import EffectEngine
+from animevision.renderer.post_fx_controller import PostFxController
 
 
 def test_effect_engine_composites_alpha() -> None:
@@ -46,3 +47,15 @@ def test_effect_engine_bloom_spreads_emissive_color() -> None:
 
     assert np.all(composed[16, 16] == [255, 255, 255])
     assert composed[15, 15].max() > 0
+
+
+def test_effect_engine_active_vignette_is_rendered_without_error() -> None:
+    """An active vignette uses the reusable uint8 mask and darkens frame edges."""
+    post_fx = PostFxController()
+    post_fx.set_vignette(0.8)
+    engine = EffectEngine(size=(32, 32), post_fx=post_fx)
+    frame = np.full((32, 32, 3), 180, dtype=np.uint8)
+
+    composed = engine.compose(frame)
+
+    assert composed[0, 0].mean() < composed[16, 16].mean()

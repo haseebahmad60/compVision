@@ -34,12 +34,8 @@ class ChromaticPass(BaseRenderPass):
         if preset == "performance":
             return frame_bgr
 
-        # Base offset is controlled by powers, but also scales with camera shake
-        base_offset = self.post_fx.chromatic_offset
-        shake_amt = self.post_fx.shake_amplitude
-
-        # Tie to shake for a natural high-impact look
-        offset = int(base_offset + min(8, int(shake_amt * 0.4)))
+        # Chromatic separation is opt-in because it copies a full-resolution frame.
+        offset = int(self.post_fx.chromatic_offset)
 
         if offset <= 0:
             return frame_bgr

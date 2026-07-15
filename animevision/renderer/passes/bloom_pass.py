@@ -48,7 +48,6 @@ class BloomPass(BaseRenderPass):
         self._small_glow = np.zeros_like(self._small_emissive)
         self._small_blurred = np.zeros_like(self._small_emissive)
         self._glow = np.zeros((self.height, self.width, 3), dtype=np.uint8)
-        self._emissive = np.zeros((self.height, self.width, 3), dtype=np.uint8)
 
     def process(self, frame_bgr: np.ndarray, overlay_rgba: np.ndarray, dt: float) -> np.ndarray:
         """Extract overlay colors, downsize, blur, upscale, and add to frame_bgr."""
@@ -71,12 +70,9 @@ class BloomPass(BaseRenderPass):
             return frame_bgr
 
         overlay_color = overlay_rgba[:, :, :3]
-        # Copy overlay colors to emissive buffer (where alpha > 0)
-        cv2.bitwise_and(overlay_color, cv2.merge((alpha, alpha, alpha)), dst=self._emissive)
-
         small_size = (self._small_emissive.shape[1], self._small_emissive.shape[0])
         cv2.resize(
-            self._emissive,
+            overlay_color,
             small_size,
             dst=self._small_emissive,
             interpolation=cv2.INTER_AREA,

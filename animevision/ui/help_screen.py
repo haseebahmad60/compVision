@@ -8,7 +8,8 @@ import numpy as np
 __all__ = ["HelpScreen"]
 
 _CONTROLS = (
-    ("1-9", "Select power"),
+    ("0-9", "Select bound power"),
+    ("[ / ]", "Previous or next power"),
     ("P", "Pin power selector"),
     ("D / F1", "Vision diagnostics"),
     ("R / F12", "Start or stop MP4 recording"),
@@ -42,7 +43,7 @@ class HelpScreen:
         cv2.addWeighted(frame, 1.0 - self._opacity, self._shade, self._opacity, 0, dst=frame)
         height, width = frame.shape[:2]
         panel_width = min(520, width - 32)
-        panel_height = min(470, height - 32)
+        panel_height = min(500, height - 32)
         left = (width - panel_width) // 2
         top = (height - panel_height) // 2
         cv2.rectangle(frame, (left, top), (left + panel_width, top + panel_height), (18, 24, 32), -1)

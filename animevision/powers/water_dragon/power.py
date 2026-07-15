@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -145,7 +146,12 @@ class WaterDragonPower(BasePower):
     def fire_debug(self, origin: tuple[float, float], direction: tuple[float, float]) -> None:
         """Force a water dragon cast immediately for previews and benchmarks."""
         self._center = origin
-        self._direction = direction
+        length = math.hypot(*direction)
+        self._direction = (
+            (direction[0] / length, direction[1] / length)
+            if length > 1e-6
+            else (1.0, 0.0)
+        )
         self.state = WaterState.STRIKING
         self._age = 0.0
 
