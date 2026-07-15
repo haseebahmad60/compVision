@@ -1,0 +1,9 @@
+speed_threshold: 2.5
+strike_duration: 0.4
+recover_duration: 0.5
+swing_amplitude: 20.0
+swing_frequency: 35.0
+trail_thickness: 16.0
+fire_color: [0, 120, 255]     # BGR Orange
+yellow_color: [0, 200, 255]   # BGR Yellow
+core_color: [255, 255, 255]   # BGR White

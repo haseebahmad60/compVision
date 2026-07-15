@@ -15,6 +15,9 @@ enabled:
   - whirlpool
   - water_dragon
   - flowing_dance
+  - ninth_form
+  - flame_tiger
+  - rising_flame
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
