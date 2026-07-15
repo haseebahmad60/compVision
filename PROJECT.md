@@ -21,7 +21,7 @@ All powers must respect:
 | 1 | Flame Tiger | Implement `flame_tiger` power, state machine, visuals, configuration, and unit tests. | none | DONE | 8bbc62f5-d62f-4802-a7d8-49315912d0fc |
 | 2 | Rising Flame | Implement `rising_flame` power, state machine, visuals, configuration, and unit tests. | none | DONE | 55da5261-044b-416b-9cd3-ae1d54b17a4e |
 | 3 | Ninth Form | Implement `ninth_form` power, state machine, visuals, configuration, and unit tests. | none | DONE | 0cb3bd4a-8aa9-4d40-8529-1666faf01027 |
-| 4 | Final Integration & Benchmarks | Enable all powers in `config/powers.yaml`, run benchmarks, verify FPS >= 30, and memory soak < 2.0 MB variance. | M1, M2, M3 | IN_PROGRESS | a4d33ca6-18ac-441a-800c-e1a559c989fd |
+| 4 | Final Integration & Benchmarks | Enable all powers in `config/powers.yaml`, run benchmarks, verify FPS >= 30, and memory soak < 2.0 MB variance. | M1, M2, M3 | DONE | a4d33ca6-18ac-441a-800c-e1a559c989fd |
 
 ## Interface Contracts
 - **PowerContext**: Subsystems access (config, particles, effects, post_fx, audio, etc.).
