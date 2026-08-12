@@ -28,6 +28,9 @@ venv/
 env/
 ENV/
 .python-version
+.env
+.env.*
+!.env.example
 
 # ---- Testing / coverage ----
 .tox/
@@ -52,7 +55,6 @@ hypothesis-example.json
 *~
 .DS_Store
 Thumbs.db
-
 # ---- Project runtime output (ARCHITECTURE.md §5 / data/) ----
 data/logs/*
 data/screenshots/*
