@@ -1,5 +1,7 @@
 # AnimeVision AI
 
+[![CI](https://github.com/haseebahmad60/compVision/actions/workflows/ci.yml/badge.svg)](https://github.com/haseebahmad60/compVision/actions/workflows/ci.yml)
+
 Real-time webcam powers driven by hand and pose tracking. AnimeVision keeps
 vision inference off the display thread, renders every power into an RGBA
 effects pipeline, and records the finished result as MP4, PNG, or GIF.
