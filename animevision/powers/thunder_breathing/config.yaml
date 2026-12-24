@@ -1,0 +1,26 @@
+charge_duration: 0.70
+strike_duration: 0.58
+recover_duration: 0.48
+trigger_wrist_raise: 0.12
+screen_shake: 7.0
+particle_rate: 84.0
+particle_speed: 145.0
+particle_lifetime: 0.42
+particle_size: 3.2
+aura_radius: 68
+bolt_count: 4
+bolt_thickness: 3
+bolt_segments: 14
+bolt_length: 920.0
+bolt_jitter: 72.0
+lightning_color: [36, 220, 255]
+core_color: [245, 255, 255]
+edge_color: [255, 72, 12]
+branch_length_ratio: 0.28
+branch_spread: 0.42
+tracking_grace: 0.15
+minimum_charge: 0.30
+sixfold_charge: 0.60
+advanced_charge: 1.20
+lean_ratio: 0.35
+performance_flash_scale: 0.45

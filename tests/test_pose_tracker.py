@@ -33,9 +33,45 @@ def test_pose_tracker_returns_null_object_when_none_detected(monkeypatch) -> Non
     assert result.landmarks == []
 
 
+def test_pose_tracker_lazy_initialization(monkeypatch) -> None:
+    """PoseTracker does not initialize MediaPipe until update is called."""
+    initialized = False
+
+    class FakePose:
+        def __init__(self, **kwargs) -> None:
+            nonlocal initialized
+            initialized = True
+
+        def process(self, image):
+            return SimpleNamespace(pose_landmarks=None)
+
+        def close(self) -> None:
+            pass
+
+    fake = SimpleNamespace(
+        solutions=SimpleNamespace(
+            pose=SimpleNamespace(Pose=FakePose),
+            hands=SimpleNamespace(Hands=object),
+        )
+    )
+    monkeypatch.setitem(__import__("sys").modules, "mediapipe", fake)
+
+    from animevision.vision.pose import PoseTracker
+
+    tracker = PoseTracker()
+    assert not tracker._initialized
+    assert not initialized
+
+    tracker.update(_frame_context())
+    assert tracker._initialized
+    assert initialized
+
+
 def _frame_context() -> FrameContext:
     image = np.zeros((10, 20, 3), dtype=np.uint8)
-    return FrameContext(image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0)
+    return FrameContext(
+        image_bgr=image.copy(), image_rgb=image, dt=0.0, frame_index=0, timestamp=0.0
+    )
 
 
 def _pose_results() -> SimpleNamespace:

@@ -1,0 +1,34 @@
+drawing_color: [255, 72, 220]
+core_color: [255, 245, 255]
+drawing_thickness: 7
+glow_thickness: 25
+glow_alpha: 72
+minimum_point_distance: 2.5
+interpolation_distance: 14.0
+max_interpolation_steps: 12
+smooth_mincutoff: 0.82
+smooth_beta: 0.075
+smooth_dcutoff: 1.0
+clear_duration: 0.34
+cursor_radius: 25
+cursor_rings: 5
+spark_rate: 28.0
+spark_lifetime: 0.38
+spark_speed: 38.0
+spark_size: 2.8
+pulse_speed: 300.0
+max_stroke_points: 500
+max_strokes: 24
+palette_colors:
+  - [255, 0, 255]
+  - [255, 255, 0]
+  - [0, 255, 0]
+  - [0, 255, 255]
+  - [180, 0, 255]
+rune_min_stroke_length: 100.0
+rune_closure_ratio: 0.35
+rune_min_confidence: 0.70
+rune_margin_threshold: 0.08
+cast_cooldown: 1.2
+cast_announcement_duration: 1.5
+debug_rune_radius: 145.0

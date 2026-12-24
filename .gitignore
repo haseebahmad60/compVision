@@ -58,6 +58,7 @@ data/logs/*
 data/screenshots/*
 data/recordings/*
 data/matplotlib/*
+data/previews/*
 !data/logs/.gitkeep
 !data/screenshots/.gitkeep
 !data/recordings/.gitkeep

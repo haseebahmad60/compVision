@@ -4,15 +4,37 @@
 # This file is reserved at M0 and consumed from M5 onward.
 
 # List of power registry-names to enable. Must match each power's `name`.
-enabled: []
+enabled:
+  - debug_power
+  - spiderman_web
+  - kamehameha
+  - magic_drawing
+  - domain_expansion
+  - thunder_breathing
+  - water_wheel
+  - whirlpool
+  - water_dragon
+  - flowing_dance
+  - ninth_form
+  - flame_tiger
+  - rising_flame
 
 # Folders under powers/ that are NOT real powers (auto-excluded from discovery).
 exclude:
   - "_template"
 
 # Number-key bindings (1-9). Map keycode -> power name.
-# Example (M6): { 49: "web_shooter" }   # '1' key
-keybinds: {}
+keybinds:
+  48: "flowing_dance"
+  49: "debug_power"
+  50: "spiderman_web"
+  51: "kamehameha"
+  52: "magic_drawing"
+  53: "domain_expansion"
+  54: "thunder_breathing"
+  55: "water_wheel"
+  56: "whirlpool"
+  57: "water_dragon"
 
 # Ordering for the power selector UI (M9). Empty list = discovery order.
 order: []
@@ -20,3 +42,24 @@ order: []
 # PF6 — plugin fault isolation. Consecutive failures before a power is
 # auto-disabled. Reset by switching away and back.
 fault_threshold: 5
+
+# M5E Visual Polish tunables
+web_projectile_speed: 1900.0
+web_trail_particles: 9
+web_strand_count: 5
+web_thickness: 3
+web_glow_radius: 22
+web_lifetime: 1.2
+web_motion_boost: 0.35
+web_max_motion_boost: 650.0
+web_muzzle_radius: 34.0
+web_impact_radius: 92.0
+
+effects:
+  preset: "performance"
+  portal:
+    radius: 70.0
+    glow_strength: 120.0
+    particles_per_frame: 3
+    smoothing_beta: 0.05
+    lifetime: 5.0

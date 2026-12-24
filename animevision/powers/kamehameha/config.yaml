@@ -1,0 +1,21 @@
+charge_duration: 1.35
+charge_start_distance: 260.0
+charge_release_distance: 330.0
+hand_lost_grace: 0.20
+fire_duration: 0.78
+recover_duration: 0.72
+beam_length: 1600.0
+beam_width: 20
+beam_initial_intensity: 0.32
+aura_radius: 96
+orb_radius: 48
+ring_count: 4
+arc_count: 7
+particle_rate: 72.0
+particle_lifetime: 0.52
+particle_speed: 115.0
+particle_size: 4.0
+screen_shake: 5.0
+charge_color: [255, 178, 42]
+beam_color: [255, 148, 28]
+sound_volume: 0.72

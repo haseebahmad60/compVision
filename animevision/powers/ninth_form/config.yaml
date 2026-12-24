@@ -1,0 +1,9 @@
+charge_duration: 1.5
+strike_duration: 0.8
+recover_duration: 2.0
+cooldown_duration: 2.0
+particle_rate: 150.0
+particle_speed: 120.0
+particle_lifetime: 0.6
+particle_size: 4.0
+slash_thickness: 8

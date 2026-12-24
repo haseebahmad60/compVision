@@ -5,12 +5,12 @@
 
 camera:
   index: 0           # webcam device index (0 = default camera)
-  width: 1280        # capture width (pixels)
-  height: 720        # capture height (pixels)
+  width: 960         # capture width (pixels); balanced for real-time CPU effects
+  height: 540        # capture height (pixels)
   fps: 30            # target frames per second
   mirror: true       # mirror the frame horizontally (selfie view)
 
-debug: true          # show the F1 debug overlay on startup
+debug: false          # show the F1 debug overlay on startup
 
 # Powers configuration (used from M5 onward).
 powers:
@@ -19,15 +19,77 @@ powers:
     - "_template"
   keybinds: {}             # power_name -> keycode (assigned at M5)
   fault_threshold: 5       # PF6: consecutive failures before auto-disable
+  web_projectile_speed: 1900.0
+  web_trail_particles: 9
+  web_strand_count: 5
+  web_thickness: 3
+  web_glow_radius: 22
+  web_lifetime: 1.2
+  web_motion_boost: 0.35
+  web_max_motion_boost: 650.0
+  web_muzzle_radius: 34.0
+  web_impact_radius: 92.0
 
 # Performance / monitoring (used from M1 onward).
 performance:
   show_overlay: false      # FPS + per-stage times under F1
   warn_stage_ms: 15        # warn if a single pipeline stage exceeds this
+  key_poll_ms: 1           # avoid adding a second frame delay after camera capture
+
+recording:
+  video_fps: 30
+  video_codec: "mp4v"
+  gif_fps: 12
+  gif_duration_s: 4.0
+  gif_max_width: 640
+
+ui:
+  selector_timeout_s: 2.4
+  notice_timeout_s: 2.8
+  help_opacity: 0.82
 
 # MediaPipe tracker settings (M2).
 vision:
-  model_complexity: 0
+  model_complexity: 1
   min_detection_confidence: 0.6
-  min_tracking_confidence: 0.5
+  min_tracking_confidence: 0.7
   max_num_hands: 2
+  enable_pose: false
+  smooth_landmarks: true
+  one_euro_mincutoff: 0.65
+  one_euro_beta: 0.035
+  one_euro_dcutoff: 1.2
+  async_tracking: true     # drop stale inference work instead of stalling rendering
+
+
+
+# Gesture recognition settings (M3).
+gestures:
+  min_hand_confidence: 0.45
+  min_gesture_confidence: 0.70
+  stability_frames: 3
+  thumb_up_min_vertical_delta: 0.06
+  finger_extension_ratio: 0.82
+  thumb_extension_ratio: 0.70
+  thumb_direction_tolerance: -0.15
+  debounce_window: 5
+  enable_closed_fist: true
+
+
+# Visual rendering settings (M4).
+renderer:
+  max_particles: 900
+  bloom_enabled: true
+  bloom_strength: 0.75
+  bloom_passes: 2
+  bloom_downsample: 4
+
+# Reusable effects configurations
+effects:
+  preset: "cinematic"          # minimal, anime, cinematic
+  portal:
+    radius: 70.0
+    glow_strength: 120.0
+    particles_per_frame: 3
+    smoothing_beta: 0.05
+    lifetime: 5.0

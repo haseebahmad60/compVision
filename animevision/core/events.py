@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from animevision.utils.logger import get_logger
 
@@ -37,6 +38,10 @@ __all__ = [
     "EventBus",
     "CameraDroppedEvent",
     "FrameReadyEvent",
+    "GestureDetectedEvent",
+    "GestureStartedEvent",
+    "GestureActiveEvent",
+    "GestureEndedEvent",
     "Handler",
     "StateChangedEvent",
     "StartupEvent",
@@ -104,6 +109,45 @@ class CameraDroppedEvent(Event):
     reason: str
 
 
+if TYPE_CHECKING:
+    from animevision.gesture.gesture_types import GestureType
+
+
+@dataclass(frozen=True)
+class GestureDetectedEvent(Event):
+    """Published when M3 recognizes a gesture for one hand."""
+
+    handedness: str
+    gesture: str
+    confidence: float
+    stable: bool
+    frame_count: int
+
+
+@dataclass(frozen=True)
+class GestureStartedEvent(Event):
+    """Published when a stable gesture starts on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
+
+@dataclass(frozen=True)
+class GestureActiveEvent(Event):
+    """Published each frame a stable gesture remains active on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
+
+@dataclass(frozen=True)
+class GestureEndedEvent(Event):
+    """Published when a stable gesture ends on a hand."""
+
+    handedness: str
+    gesture: GestureType
+
+
 class EventBus:
     """A minimal synchronous publish/subscribe event bus.
 
@@ -140,6 +184,19 @@ class EventBus:
         if not callable(handler):
             raise TypeError(f"handler must be callable, got {handler!r}")
         self._handlers.setdefault(event_type, []).append(handler)
+
+    def unsubscribe(self, event_type: type[Event], handler: Handler) -> None:
+        """Remove a previously registered handler.
+
+        Args:
+            event_type: The event class to unsubscribe from.
+            handler: The callable handler to remove.
+        """
+        if event_type in self._handlers:
+            try:
+                self._handlers[event_type].remove(handler)
+            except ValueError:
+                pass
 
     def publish(self, event: Event) -> None:
         """Synchronously dispatch ``event`` to all matching handlers.

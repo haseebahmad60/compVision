@@ -1,0 +1,33 @@
+cooldown_duration: 2.0
+recoil_amplitude: 18.0
+recoil_frequency: 26.0
+recoil_decay: 4.2
+recoil_zoom: 1.12
+recoil_flash_decay: 3.8
+
+# Gesture thresholds
+trigger_wrist_shoulder_dist: 0.25
+trigger_push_speed_threshold: 1.8
+trigger_min_hand_confidence: 0.50
+
+# Conflict policy
+priority: 2
+exclusive_group: "two_hand_cast"
+cooldown_key: "water_cast"
+
+# Render style
+water_color: [255, 180, 80]     # BGR Cyan/Blue
+core_color: [255, 255, 255]     # BGR White core
+dragon_segments: 40
+dragon_thickness: 18.0
+dragon_speed: 700.0
+dragon_lifetime: 1.0
+wave_amplitude: 28.0
+wave_frequency: 1.65
+head_length_scale: 2.2
+head_height_scale: 1.35
+particles_per_frame: 6
+particle_lifetime: 0.50
+particle_size: 4.0
+strike_duration: 1.0
+recover_duration: 0.50
